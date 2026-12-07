@@ -338,6 +338,19 @@ export function SettingsEditor({ initial, defaults, canEdit }: Props) {
             <input value={ob.bookingUrl} placeholder="https://calendly.com/…" onChange={(e) => setOb({ bookingUrl: e.target.value })} />
             <span className="of-hint">{t("onboarding.bookingHint")}</span>
           </label>
+          <label className="of-field">
+            <span className="field-label">{t("onboarding.setupBookingUrl")}</span>
+            <input value={ob.setupBookingUrl ?? ""} placeholder="https://calendly.com/…" onChange={(e) => setOb({ setupBookingUrl: e.target.value })} />
+          </label>
+          <label className="of-field">
+            <span className="field-label">{t("onboarding.goliveBookingUrl")}</span>
+            <input value={ob.goliveBookingUrl ?? ""} placeholder="https://calendly.com/…" onChange={(e) => setOb({ goliveBookingUrl: e.target.value })} />
+          </label>
+          <label className="of-check">
+            <input type="checkbox" checked={ob.autoSend ?? false} onChange={(e) => setOb({ autoSend: e.target.checked })} />
+            {t("onboarding.autoSend")}
+          </label>
+          <p className="of-hint">{t("onboarding.autoSendHint")}</p>
           {ob.items.map((item, i) => (
             <div key={item.id} className="of-addon-edit">
               <div className="of-grid-4">

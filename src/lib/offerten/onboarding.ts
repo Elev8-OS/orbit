@@ -24,6 +24,22 @@ export type OnboardingItem = {
   doneBy: string | null;
 };
 
+export type OnboardingProtocol = { summary: string; decisions: string[]; openPoints: string[] };
+
+/** Ein Schritt des Onboardings: Checkliste einer Phase, danach folgt ein Call. locked = noch nicht erzeugt. */
+export type OnboardingStep = {
+  phase: OnboardingPhase;
+  status: "open" | "locked" | "done";
+  /** Protokoll des Calls, der diesen Schritt abgeschlossen hat */
+  protocol: OnboardingProtocol | null;
+  meetingId: string | null;
+  generatedAt: string | null;
+  sentAt: string | null;
+  completedAt: string | null;
+};
+
+export const PHASES: OnboardingPhase[] = ["start", "setup", "golive"];
+
 export type Onboarding = {
   id: string;
   quoteId: string;
@@ -37,6 +53,8 @@ export type Onboarding = {
   ownerName: string;
   ownerEmail: string;
   items: OnboardingItem[];
+  /** Leer bei Onboardings aus der Zeit vor den drei Schritten */
+  steps: OnboardingStep[];
   status: "open" | "live";
   liveAt: string | null;
   createdAt: string;
@@ -60,6 +78,7 @@ function toOnboarding(r: Row): Onboarding {
     ownerName: (r.owner_name as string) ?? "",
     ownerEmail: (r.owner_email as string) ?? "",
     items: (r.items as OnboardingItem[]) ?? [],
+    steps: (r.steps as OnboardingStep[]) ?? [],
     status: (r.status as Onboarding["status"]) ?? "open",
     liveAt: iso(r.live_at),
     createdAt: iso(r.created_at)!,
@@ -93,11 +112,26 @@ export function applies(item: OnboardingTemplateItem, q: Quote): boolean {
   return MATCHES[item.condition](q, customerText(q));
 }
 
+export function toItem(item: OnboardingTemplateItem, lang: Lang, bookingUrl: string | null): OnboardingItem {
+  return {
+    id: item.id,
+    phase: item.phase,
+    title: item.title[lang] || item.title.de,
+    detail: item.detail[lang] || item.detail.de,
+    owner: item.owner,
+    link: item.link === "booking" ? bookingUrl : null,
+    done: false,
+    doneAt: null,
+    doneBy: null
+  };
+}
+
+/** Erste Checkliste (Phase Start) direkt nach der Annahme; Einrichtung und Go-live entstehen nach den Calls. */
 export function buildChecklist(q: Quote, settings: QuoteSettings): OnboardingItem[] {
   const lang = q.language;
   const bookingUrl = settings.onboarding?.bookingUrl?.trim() || null;
   return (settings.onboarding?.items ?? [])
-    .filter((item) => applies(item, q))
+    .filter((item) => item.phase === "start" && applies(item, q))
     .map((item) => ({
       id: item.id,
       phase: item.phase,
@@ -122,13 +156,22 @@ export function progress(items: OnboardingItem[]): { done: number; total: number
 export async function createOnboarding(q: Quote, settings: QuoteSettings): Promise<Onboarding> {
   const acc = q.acceptance;
   const items = buildChecklist(q, settings);
+  const steps: OnboardingStep[] = PHASES.map((phase, i) => ({
+    phase,
+    status: i === 0 ? "open" : "locked",
+    protocol: null,
+    meetingId: null,
+    generatedAt: i === 0 ? new Date().toISOString() : null,
+    sentAt: i === 0 ? new Date().toISOString() : null,
+    completedAt: null
+  }));
   const [row] = await sql<Row[]>`
     INSERT INTO onboardings (quote_id, language, address_form, company, contact_name, contact_email, ghl_contact_id,
-      owner_name, owner_email, items)
+      owner_name, owner_email, items, steps)
     VALUES (${q.id}, ${q.language}, ${q.texts.addressForm}, ${acc?.company || q.recipient.company || null},
       ${acc?.name || q.recipient.name || null}, ${acc?.email || q.recipient.email || null}, ${q.ghlContactId},
       ${q.contactPerson?.name || q.sentByName || q.ownerName || null}, ${q.contactPerson?.email || q.sentByEmail || q.ownerEmail || null},
-      ${sql.json(items as never)})
+      ${sql.json(items as never)}, ${sql.json(steps as never)})
     ON CONFLICT (quote_id) DO UPDATE SET updated_at = now()
     RETURNING *`;
   return toOnboarding(row);
@@ -184,4 +227,22 @@ export async function setOnboardingStatus(id: string, status: Onboarding["status
     UPDATE onboardings SET status = ${status}, live_at = ${status === "live" ? new Date().toISOString() : null}, updated_at = now()
     WHERE id = ${id} RETURNING *`;
   return row ? toOnboarding(row) : null;
+}
+
+export async function saveChecklist(id: string, items: OnboardingItem[], steps: OnboardingStep[]): Promise<Onboarding | null> {
+  const [row] = await sql<Row[]>`
+    UPDATE onboardings SET items = ${sql.json(items as never)}, steps = ${sql.json(steps as never)}, updated_at = now()
+    WHERE id = ${id} RETURNING *`;
+  return row ? toOnboarding(row) : null;
+}
+
+/** Offenes Onboarding, zu dem eine der E-Mail-Adressen gehört (Kontakt der Annahme). */
+export async function findOpenOnboardingByEmails(emails: string[]): Promise<Onboarding | null> {
+  const list = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  if (!list.length) return null;
+  const rows = await sql<Row[]>`
+    SELECT * FROM onboardings
+    WHERE status = 'open' AND lower(contact_email) IN ${sql(list)} AND steps @> '[{"status":"open"}]'::jsonb
+    ORDER BY created_at DESC LIMIT 1`;
+  return rows.length ? toOnboarding(rows[0]) : null;
 }

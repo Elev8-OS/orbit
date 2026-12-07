@@ -5,6 +5,8 @@ import { buildDocument, type QuoteDocument } from "./document";
 import { getTranscript, internalDomains, isInternalEmail, type Transcript } from "./fireflies";
 import * as ghl from "./ghl";
 import { acceptUrl } from "./links";
+import { advanceOnboarding } from "./onboarding-flow";
+import { findOpenOnboardingByEmails } from "./onboarding";
 import { renderQuotePdf } from "./pdf";
 import { personalizeConfigured, writeQuoteTexts } from "./personalize";
 import {
@@ -360,6 +362,19 @@ export async function processMeeting(meetingId: string): Promise<void> {
     const everyone = [...transcript.participants, ...transcript.attendees.map((a) => a.email ?? "")].filter(Boolean);
     if (!everyone.some((e) => !isInternalEmail(e))) {
       await finishMeeting(meetingId, { ...base, status: "internal", reason: "Nur interne Teilnehmer" });
+      return;
+    }
+    // Call mit einem Kunden im laufenden Onboarding: nächste Checkliste statt Offerte
+    const customer = await findOpenOnboardingByEmails(everyone.filter((e) => !isInternalEmail(e)));
+    const heldAfterAcceptance = customer && (!transcript.dateString || new Date(transcript.dateString).getTime() >= new Date(customer.createdAt).getTime() - 3_600_000);
+    if (customer && heldAfterAcceptance) {
+      const result = await advanceOnboarding(customer.id, { transcript, actor: "Fireflies" });
+      await finishMeeting(meetingId, {
+        ...base,
+        status: "onboarding_call",
+        quoteId: customer.quoteId,
+        reason: result.ok ? (result.generated ? `Onboarding: Checkliste „${result.generated}“ erzeugt` : "Onboarding: letzter Call abgeschlossen") : `Onboarding: ${result.error}`
+      });
       return;
     }
     if (!analysisConfigured()) {

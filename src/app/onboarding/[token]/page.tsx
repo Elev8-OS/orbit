@@ -29,7 +29,7 @@ export default async function OnboardingPage({ params }: { params: Promise<{ tok
         <p className="pub-muted">{tx.onboardingLead}</p>
       </div>
       {onboarding.status === "live" && <p className="pub-live">{tx.live}</p>}
-      <OnboardingChecklist items={onboarding.items} endpoint={`/api/offerten/public/onboarding/${token}`} mode="customer" tx={tx} lang={onboarding.language} />
+      <OnboardingChecklist items={onboarding.items} steps={onboarding.steps} endpoint={`/api/offerten/public/onboarding/${token}`} mode="customer" tx={tx} lang={onboarding.language} />
       {onboarding.ownerName && (
         <section className="pub-card">
           <p className="pub-muted">{tx.contact}</p>

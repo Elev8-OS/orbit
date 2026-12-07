@@ -49,7 +49,10 @@ const de = {
   openLink: "Termin buchen",
   doneBy: "erledigt",
   live: "Sie sind live. Willkommen bei Elev8!",
-  saveFailed: "Nicht gespeichert. Bitte erneut versuchen."
+  saveFailed: "Nicht gespeichert. Bitte erneut versuchen.",
+  stepLocked: "Diese Checkliste erstellen wir nach dem Call. Sie erscheint hier automatisch und wir schicken sie Ihnen per E-Mail.",
+  stepDone: "Abgeschlossen",
+  stepCall: "Call"
 };
 
 type Texts = Omit<typeof de, "phases" | "owner"> & {
@@ -72,7 +75,8 @@ const deDu: Texts = {
   onboardingTitle: "Dein Onboarding",
   onboardingLead: "Alle Schritte bis zum Go-live. Hak deine Punkte ab, sobald sie erledigt sind – wir sehen das sofort.",
   owner: { customer: "Du", elev8: "Elev8", both: "Gemeinsam" },
-  live: "Du bist live. Willkommen bei Elev8!"
+  live: "Du bist live. Willkommen bei Elev8!",
+  stepLocked: "Diese Checkliste erstellen wir nach dem Call. Sie erscheint hier automatisch und wir schicken sie dir per E-Mail."
 };
 
 const en: Texts = {
@@ -119,7 +123,10 @@ const en: Texts = {
   openLink: "Book a time",
   doneBy: "done",
   live: "You're live. Welcome to Elev8!",
-  saveFailed: "Not saved. Please try again."
+  saveFailed: "Not saved. Please try again.",
+  stepLocked: "We create this checklist after the call. It appears here automatically and we email it to you.",
+  stepDone: "Completed",
+  stepCall: "Call"
 };
 
 export type PublicTexts = Texts;

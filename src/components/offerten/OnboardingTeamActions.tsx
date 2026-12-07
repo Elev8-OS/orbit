@@ -1,24 +1,55 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, ExternalLink, Rocket, RotateCcw } from "lucide-react";
+import { Copy, ExternalLink, Mail, Rocket, RotateCcw, Sparkles } from "lucide-react";
 
 /** Aktionen des Teams auf der Onboarding-Seite: Link für den Kunden kopieren, live markieren, wieder öffnen. */
 export function OnboardingTeamActions({
   id,
   customerPath,
   status: initial,
+  step,
   labels
 }: {
   id: string;
   customerPath: string;
   status: "open" | "live";
-  labels: { copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  /** Offener Schritt: Phase, ob er der letzte ist, ob die Checkliste schon an den Kunden ging; null bei älteren Onboardings */
+  step: { phase: string; isLast: boolean; sent: boolean; first: boolean } | null;
+  labels: { advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [info, setInfo] = useState("");
+  const [sentFlag, setSentFlag] = useState(step?.sent ?? false);
+
+  const advance = async () => {
+    setBusy(true);
+    setError(false);
+    setInfo("");
+    const res = await fetch(`/api/offerten/onboarding/${id}/advance`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: notes.trim() || undefined })
+    }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) {
+      setInfo(labels.generated);
+      window.location.reload();
+    } else setError(true);
+  };
+
+  const send = async () => {
+    setBusy(true);
+    setError(false);
+    const res = await fetch(`/api/offerten/onboarding/${id}/send`, { method: "POST" }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) setSentFlag(true);
+    else setError(true);
+  };
 
   const setLive = async (next: "open" | "live") => {
     setBusy(true);
@@ -58,6 +89,25 @@ export function OnboardingTeamActions({
           <RotateCcw size={16} aria-hidden="true" /> {labels.reopen}
         </button>
       )}
+      {step && !step.isLast && !step.first && !sentFlag && (
+        <button type="button" className="button-yellow" disabled={busy} onClick={send}>
+          <Mail size={16} aria-hidden="true" /> {labels.send}
+        </button>
+      )}
+      {step && !step.first && sentFlag && <span className="of-muted of-small">{labels.sent}</span>}
+      {step && (
+        <div style={{ flexBasis: "100%" }}>
+          <label className="of-field">
+            <span className="field-label">{labels.notes}</span>
+            <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <span className="of-hint">{labels.advanceHint}</span>
+          </label>
+          <button type="button" className="button-secondary" disabled={busy} onClick={advance}>
+            <Sparkles size={16} aria-hidden="true" /> {step.isLast ? labels.advanceLast : labels.advance}
+          </button>
+        </div>
+      )}
+      {info && <p className="of-muted of-small">{info}</p>}
       {error && <p className="form-error">{labels.failed}</p>}
     </div>
   );

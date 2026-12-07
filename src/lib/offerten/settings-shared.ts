@@ -54,8 +54,11 @@ export type OnboardingTemplateItem = z.infer<typeof onboardingTemplateItemSchema
 
 const t = (de: string, en: string) => ({ de, en });
 
-export const DEFAULT_ONBOARDING: { bookingUrl: string; items: OnboardingTemplateItem[] } = {
+export const DEFAULT_ONBOARDING: { bookingUrl: string; setupBookingUrl: string; goliveBookingUrl: string; autoSend: boolean; items: OnboardingTemplateItem[] } = {
   bookingUrl: "",
+  setupBookingUrl: "",
+  goliveBookingUrl: "",
+  autoSend: false,
   items: [
     { id: "kickoff", phase: "start", owner: "customer", condition: "always", link: "booking",
       title: t("Kick-off-Call buchen", "Book the kick-off call"),
@@ -141,6 +144,11 @@ export const settingsSchema = z.object({
   onboarding: z
     .object({
       bookingUrl: z.string().max(300),
+      /** Terminlink für den zweiten Call (Einrichtung) und den dritten (Go-live) */
+      setupBookingUrl: z.string().max(300).default(""),
+      goliveBookingUrl: z.string().max(300).default(""),
+      /** true: die nächste Checkliste geht ohne Prüfung per Mail an den Kunden, sonst erst nach Freigabe im Team */
+      autoSend: z.boolean().default(false),
       items: z.array(onboardingTemplateItemSchema).min(1).max(60)
     })
     .default(DEFAULT_ONBOARDING),

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, ExternalLink } from "lucide-react";
-import type { OnboardingItem, OnboardingPhase } from "@/lib/offerten/onboarding";
+import type { OnboardingItem, OnboardingPhase, OnboardingStep } from "@/lib/offerten/onboarding";
 import type { PublicTexts } from "@/lib/offerten/public-texts";
 import { formatDate, type Lang } from "@/lib/offerten/quote";
 
@@ -14,12 +14,15 @@ const PHASES: OnboardingPhase[] = ["start", "setup", "golive"];
  */
 export function OnboardingChecklist({
   items: initial,
+  steps = [],
   endpoint,
   mode,
   tx,
   lang
 }: {
   items: OnboardingItem[];
+  /** Die drei Schritte mit Stand; leer bei älteren Onboardings (dann sind alle Punkte sichtbar) */
+  steps?: OnboardingStep[];
   endpoint: string;
   mode: "customer" | "team";
   tx: PublicTexts;
@@ -70,13 +73,46 @@ export function OnboardingChecklist({
       )}
       {PHASES.map((phase, pi) => {
         const list = items.filter((i) => i.phase === phase);
-        if (!list.length) return null;
+        const step = steps.find((s) => s.phase === phase);
+        if (!list.length && step?.status !== "locked") return null;
+        if (step?.status === "locked") {
+          return (
+            <section key={phase} className="pub-phase pub-phase-locked">
+              <h2>
+                <span className="pub-phase-num">{String(pi + 1).padStart(2, "0")}</span>
+                {tx.phases[phase]}
+              </h2>
+              <p className="pub-muted">{tx.stepLocked}</p>
+            </section>
+          );
+        }
         return (
           <section key={phase} className="pub-phase">
             <h2>
               <span className="pub-phase-num">{String(pi + 1).padStart(2, "0")}</span>
               {tx.phases[phase]}
+              {step?.status === "done" && <span className="pub-owner pub-owner-both">{tx.stepDone}</span>}
             </h2>
+            {mode === "team" && step?.protocol && (
+              <div className="pub-card" style={{ marginBottom: "0.75rem" }}>
+                <p className="pub-muted">{tx.stepCall}</p>
+                {step.protocol.summary && <p>{step.protocol.summary}</p>}
+                {step.protocol.decisions.length > 0 && (
+                  <ul>
+                    {step.protocol.decisions.map((d, k) => (
+                      <li key={`d${k}`}>{d}</li>
+                    ))}
+                  </ul>
+                )}
+                {step.protocol.openPoints.length > 0 && (
+                  <ul>
+                    {step.protocol.openPoints.map((d, k) => (
+                      <li key={`o${k}`}>? {d}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <ul>
               {list.map((item) => {
                 const locked = mode === "customer" && item.owner === "elev8";

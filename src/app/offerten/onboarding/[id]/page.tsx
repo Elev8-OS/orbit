@@ -54,7 +54,19 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
           id={onboarding.id}
           customerPath={`/onboarding/${onboarding.token}`}
           status={onboarding.status}
+          step={(() => {
+            const idx = onboarding.steps.findIndex((s) => s.status === "open");
+            const open = idx >= 0 ? onboarding.steps[idx] : null;
+            return open ? { phase: open.phase, isLast: idx === onboarding.steps.length - 1, sent: Boolean(open.sentAt), first: idx === 0 } : null;
+          })()}
           labels={{
+            advance: t("advance"),
+            advanceLast: t("advanceLast"),
+            advanceHint: t("advanceHint"),
+            notes: t("notes"),
+            send: t("send"),
+            sent: t("sent"),
+            generated: t("generated"),
             copyLink: t("copyLink"),
             copied: t("copied"),
             customerView: t("customerView"),
@@ -68,7 +80,7 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
         {t("lead")}
       </p>
       <div className="pub pub-embedded">
-        <OnboardingChecklist items={onboarding.items} endpoint={`/api/offerten/onboarding/${onboarding.id}`} mode="team" tx={tx} lang={lang} />
+        <OnboardingChecklist items={onboarding.items} steps={onboarding.steps} endpoint={`/api/offerten/onboarding/${onboarding.id}`} mode="team" tx={tx} lang={lang} />
       </div>
     </div>
   );

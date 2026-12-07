@@ -329,7 +329,7 @@ export async function listEvents(quoteId: string): Promise<QuoteEvent[]> {
 
 // ── Calls von Fireflies ─────────────────────────────────────
 
-export type MeetingStatus = "processing" | "no_offer" | "uncertain" | "quote_created" | "internal" | "error" | "dismissed";
+export type MeetingStatus = "processing" | "no_offer" | "uncertain" | "quote_created" | "internal" | "error" | "dismissed" | "onboarding_call";
 
 export type MeetingRow = {
   meetingId: string;

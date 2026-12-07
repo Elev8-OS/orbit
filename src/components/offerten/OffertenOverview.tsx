@@ -429,7 +429,7 @@ function CallList({ locale }: { locale: "de" | "en" }) {
     );
   };
 
-  const isDone = (m: Meeting) => m.status === "dismissed" || m.status === "internal";
+  const isDone = (m: Meeting) => m.status === "dismissed" || m.status === "internal" || m.status === "onboarding_call";
   const visible = (meetings ?? []).filter((m) => showDone || !isDone(m));
   const doneCount = (meetings ?? []).filter(isDone).length;
 
