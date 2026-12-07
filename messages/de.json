@@ -453,8 +453,8 @@
         "title": "Onboarding nach der Annahme",
         "hint": "Diese Checkliste entsteht, sobald ein Kunde ein Angebot online annimmt. Punkte mit Bedingung kommen nur dazu, wenn Paket oder Gespräch dafür sprechen. Änderungen gelten für neue Onboardings.",
         "bookingUrl": "Link zur Terminbuchung (Kick-off)",
-        "setupBookingUrl": "Link zur Terminbuchung (Einrichtungs-Call)",
-        "goliveBookingUrl": "Link zur Terminbuchung (Go-live-Call)",
+        "setupBookingUrl": "Link zur Terminbuchung (Call 2, Einrichtung)",
+        "goliveBookingUrl": "Link zur Terminbuchung (Call 3, Feinschliff)",
         "autoSend": "Nächste Checkliste ohne Prüfung automatisch an den Kunden senden",
         "autoSendHint": "Aus: Das Team prüft die erzeugte Checkliste und sendet sie per Knopf. Ohne Terminlink fehlt der Buchungspunkt in der jeweiligen Checkliste.",
         "bookingHint": "Z.B. Calendly oder Microsoft Bookings. Erscheint bei Punkten mit «Terminlink».",
@@ -470,7 +470,7 @@
         "phases": {
           "start": "Start",
           "setup": "Einrichtung",
-          "golive": "Go-live"
+          "golive": "Feinschliff"
         },
         "owners": {
           "customer": "Kunde",

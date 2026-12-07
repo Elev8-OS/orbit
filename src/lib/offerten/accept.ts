@@ -140,7 +140,7 @@ const CUSTOMER = {
       subject: (n: string) => `Vielen Dank – Ihr Angebot ${n} ist angenommen`,
       heading: "Willkommen bei Elev8",
       intro: (name: string) => `Guten Tag ${name}`,
-      body: "Vielen Dank für Ihr Vertrauen. Wir haben Ihre Annahme erhalten und starten jetzt mit dem Onboarding. Auf Ihrer Onboarding-Seite sehen Sie alle Schritte bis zum Go-live, was Sie erledigen und was wir für Sie übernehmen.",
+      body: "Vielen Dank für Ihr Vertrauen. Wir haben Ihre Annahme erhalten und starten jetzt mit dem Onboarding. Auf Ihrer Onboarding-Seite sehen Sie alle Schritte bis alles läuft, was Sie erledigen und was wir für Sie übernehmen.",
       first: "Als Erstes buchen Sie dort den Kick-off-Call.",
       cta: "Onboarding öffnen",
       noah: (n: string, p: string) => `Fragen? ${n}, unser Sales-Assistent, ist rund um die Uhr per WhatsApp erreichbar: ${p}`
@@ -149,7 +149,7 @@ const CUSTOMER = {
       subject: (n: string) => `Vielen Dank – dein Angebot ${n} ist angenommen`,
       heading: "Willkommen bei Elev8",
       intro: (name: string) => `Hallo ${name}`,
-      body: "Vielen Dank für dein Vertrauen. Wir haben deine Annahme erhalten und starten jetzt mit dem Onboarding. Auf deiner Onboarding-Seite siehst du alle Schritte bis zum Go-live, was du erledigst und was wir für dich übernehmen.",
+      body: "Vielen Dank für dein Vertrauen. Wir haben deine Annahme erhalten und starten jetzt mit dem Onboarding. Auf deiner Onboarding-Seite siehst du alle Schritte bis alles läuft, was du erledigst und was wir für dich übernehmen.",
       first: "Als Erstes buchst du dort den Kick-off-Call.",
       cta: "Onboarding öffnen",
       noah: (n: string, p: string) => `Fragen? ${n}, unser Sales-Assistent, ist rund um die Uhr per WhatsApp erreichbar: ${p}`

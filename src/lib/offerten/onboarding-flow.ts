@@ -77,7 +77,11 @@ const planTool = {
   }
 } as const;
 
-const PHASE_NAME: Record<OnboardingPhase, string> = { start: "Start (Kick-off)", setup: "Einrichtung", golive: "Go-live" };
+const PHASE_NAME: Record<OnboardingPhase, string> = {
+  start: "Start (Kick-off)",
+  setup: "Einrichtung (Call 2: danach sind die Einheiten auf den Kanälen live)",
+  golive: "Feinschliff (Call 3, 2 bis 3 Tage nach Call 2: Feinschliff und Beantwortung der Fragen, die dazwischen aufkamen)"
+};
 
 async function plan(opts: {
   lang: Lang;
@@ -218,11 +222,11 @@ function bookingItem(phase: OnboardingPhase, lang: Lang, url: string): Onboardin
   const title =
     phase === "setup"
       ? { de: "Einrichtungs-Call buchen", en: "Book the setup call" }
-      : { de: "Go-live-Call buchen", en: "Book the go-live call" };
+      : { de: "Call 3 buchen: Feinschliff und Fragen", en: "Book call 3: fine-tuning and questions" };
   const detail =
     phase === "setup"
-      ? { de: "Termin für den zweiten Call wählen. Darin richten wir gemeinsam Ihre Unterkünfte und Kanäle ein.", en: "Pick a time for the second call, where we set up your properties and channels together." }
-      : { de: "Termin für den dritten Call wählen. Darin gehen wir die letzten Punkte durch und schalten live.", en: "Pick a time for the third call, where we go through the last items and go live." };
+      ? { de: "Termin für den zweiten Call wählen. Darin richten wir gemeinsam Unterkünfte und Kanäle ein, danach sind die Einheiten auf den Kanälen live.", en: "Pick a time for the second call, where we set up properties and channels together. Afterwards your units are live on the channels." }
+      : { de: "Termin für den dritten Call wählen, am besten 2 bis 3 Tage nach Call 2. Darin machen wir den Feinschliff und beantworten die Fragen, die bis dahin aufkamen.", en: "Pick a time for the third call, ideally 2 to 3 days after call 2. We fine-tune and answer the questions that came up in between." };
   return { id: `book-${phase}`, phase, title: title[lang], detail: detail[lang], owner: "customer", link: url, done: false, doneAt: null, doneBy: null };
 }
 
@@ -235,7 +239,7 @@ const MAIL = {
   },
   en: { subject: "Your next onboarding checklist", heading: (p: string) => `Next up: ${p}`, hi: (n: string) => `Dear ${n},`, body: "Thank you for the call. We have updated your onboarding checklist for the next step. It shows what you do and what we take care of. Please complete your items before the next call, which you book right there.", cta: "Open checklist" }
 } as const;
-const PHASE_LABEL = { de: { start: "Start", setup: "Einrichtung", golive: "Go-live" }, en: { start: "Start", setup: "Setup", golive: "Go-live" } } as const;
+const PHASE_LABEL = { de: { start: "Start", setup: "Einrichtung", golive: "Feinschliff" }, en: { start: "Start", setup: "Setup", golive: "Fine-tuning" } } as const;
 
 /** Schickt dem Kunden den Link zur aktuellen Checkliste. Markiert den offenen Schritt als gesendet. */
 export async function sendChecklist(id: string, actor: string): Promise<boolean> {

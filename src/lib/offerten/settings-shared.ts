@@ -96,15 +96,18 @@ export const DEFAULT_ONBOARDING: { bookingUrl: string; setupBookingUrl: string; 
     { id: "cleaning", phase: "setup", owner: "both", condition: "always", link: "none",
       title: t("Reinigungsplanung und Elev8 Go", "Cleaning schedule and Elev8 Go"),
       detail: t("Reinigungsteam zuweisen, Checklisten anlegen und die App Elev8 Go installieren.", "Assign the cleaning team, create checklists and install the Elev8 Go app.") },
+    { id: "questions", phase: "golive", owner: "customer", condition: "always", link: "none",
+      title: t("Fragen und Auffälligkeiten sammeln", "Collect questions and observations"),
+      detail: t("Notieren, was seit dem Einrichtungs-Call aufgefallen ist oder offen blieb, damit wir es im dritten Call beantworten.", "Note what you noticed or what stayed open since the setup call, so we can answer it in the third call.") },
     { id: "testbooking", phase: "golive", owner: "both", condition: "always", link: "none",
       title: t("Testbuchung durchspielen", "Run a test booking"),
       detail: t("Eine Buchung vom Eingang bis zum Check-out durchspielen.", "Walk through one booking from arrival of the request to check-out.") },
     { id: "training", phase: "golive", owner: "elev8", condition: "always", link: "none",
       title: t("Schulung Team", "Team training"),
       detail: t("Kurze Schulung für alle, die täglich mit Elev8 arbeiten.", "A short training for everyone who works with Elev8 every day.") },
-    { id: "golive", phase: "golive", owner: "elev8", condition: "always", link: "none",
-      title: t("Go-live", "Go-live"),
-      detail: t("Elev8 übernimmt den Betrieb, die bisherigen Abläufe werden abgelöst.", "Elev8 takes over day-to-day operations and replaces the old workflows.") }
+    { id: "finetune", phase: "golive", owner: "both", condition: "always", link: "none",
+      title: t("Feinschliff und offene Punkte klären", "Fine-tuning and open points"),
+      detail: t("Einstellungen nachschärfen und alles klären, was seit dem Einrichtungs-Call aufgefallen ist.", "Refine settings and settle everything that came up since the setup call.") }
   ]
 };
 
@@ -144,7 +147,7 @@ export const settingsSchema = z.object({
   onboarding: z
     .object({
       bookingUrl: z.string().max(300),
-      /** Terminlink für den zweiten Call (Einrichtung) und den dritten (Go-live) */
+      /** Terminlink für Call 2 (Einrichtung, danach sind die Einheiten auf den Kanälen live) und Call 3 (Feinschliff und Fragen) */
       setupBookingUrl: z.string().max(300).default(""),
       goliveBookingUrl: z.string().max(300).default(""),
       /** true: die nächste Checkliste geht ohne Prüfung per Mail an den Kunden, sonst erst nach Freigabe im Team */

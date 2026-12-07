@@ -453,8 +453,8 @@
         "title": "Onboarding after acceptance",
         "hint": "This checklist is created as soon as a customer accepts an offer online. Conditional items are only added when the package or the call points to them. Changes apply to new onboardings.",
         "bookingUrl": "Booking link (kick-off)",
-        "setupBookingUrl": "Booking link (setup call)",
-        "goliveBookingUrl": "Booking link (go-live call)",
+        "setupBookingUrl": "Booking link (call 2, setup)",
+        "goliveBookingUrl": "Booking link (call 3, fine-tuning)",
         "autoSend": "Send the next checklist to the customer automatically, without review",
         "autoSendHint": "Off: the team reviews the generated checklist and sends it with a button. Without a booking link the booking item is missing from that checklist.",
         "bookingHint": "E.g. Calendly or Microsoft Bookings. Shown on items with «booking link».",
@@ -470,7 +470,7 @@
         "phases": {
           "start": "Start",
           "setup": "Setup",
-          "golive": "Go-live"
+          "golive": "Fine-tuning"
         },
         "owners": {
           "customer": "Customer",
