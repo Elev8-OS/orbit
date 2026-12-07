@@ -126,11 +126,47 @@ export function toItem(item: OnboardingTemplateItem, lang: Lang, bookingUrl: str
   };
 }
 
+const NOW_BY = "Orbit";
+
+/**
+ * Was aus dem Demo-Call schon feststeht, als abgehakte Punkte; was fehlt, als offene Frage an den Kunden.
+ * Nur Angaben, die im Gespräch wirklich fielen. Der Kunde sieht so, dass wir zugehört haben, und korrigiert im Kick-off.
+ */
+export function knownFacts(q: Quote): OnboardingItem[] {
+  const a = q.analysis;
+  const lang = q.language;
+  const t = (de: string, en: string) => (lang === "en" ? en : de);
+  const fix = t("Stimmt etwas nicht? Sag es uns im Kick-off.", "Something wrong? Tell us in the kick-off.");
+  const stamp = new Date().toISOString();
+  const known = (id: string, title: string): OnboardingItem => ({ id, phase: "start", title, detail: fix, owner: "elev8", link: null, done: true, doneAt: stamp, doneBy: NOW_BY });
+  const open = (id: string, title: string, detail: string): OnboardingItem => ({ id, phase: "start", title, detail, owner: "customer", link: null, done: false, doneAt: null, doneBy: null });
+  const items: OnboardingItem[] = [];
+  const units = a?.units ?? null;
+  items.push(
+    units
+      ? known("fact-units", t(`Unterkünfte: ${units} ${units === 1 ? "Unit" : "Units"} laufen über Elev8`, `Properties: ${units} ${units === 1 ? "unit" : "units"} will run on Elev8`))
+      : open("fact-units", t("Anzahl deiner Unterkünfte nennen", "Tell us how many units you have"), t("Wie viele buchbare Einheiten sollen über Elev8 laufen? Bitte bis zum Kick-off.", "How many bookable units should run on Elev8? Please by the kick-off."))
+  );
+  const channels = a?.channels ?? [];
+  items.push(
+    channels.length
+      ? known("fact-channels", t(`Kanäle: ${channels.join(", ")}`, `Channels: ${channels.join(", ")}`))
+      : open("fact-channels", t("Kanäle nennen, auf denen du vermietest", "Name the channels you rent on"), t("Zum Beispiel Airbnb, Booking.com oder direkt. Bitte bis zum Kick-off.", "For example Airbnb, Booking.com or direct. Please by the kick-off."))
+  );
+  items.push(
+    a?.currentSystem
+      ? known("fact-system", t(`Bisheriges System: ${a.currentSystem}`, `Current system: ${a.currentSystem}`))
+      : open("fact-system", t("Bisheriges System nennen", "Tell us which system you use today"), t("Womit verwaltest du heute Buchungen? Das entscheidet über die Datenübernahme. Bitte bis zum Kick-off.", "What do you manage bookings with today? It decides how we migrate your data. Please by the kick-off."))
+  );
+  if (a?.smartLocks === true) items.push(known("fact-locks", t("Smart Locks: ja, werden angebunden", "Smart locks: yes, will be connected")));
+  return items;
+}
+
 /** Erste Checkliste (Phase Start) direkt nach der Annahme; Einrichtung und Go-live entstehen nach den Calls. */
 export function buildChecklist(q: Quote, settings: QuoteSettings): OnboardingItem[] {
   const lang = q.language;
   const bookingUrl = settings.onboarding?.bookingUrl?.trim() || null;
-  return (settings.onboarding?.items ?? [])
+  const base = (settings.onboarding?.items ?? [])
     .filter((item) => item.phase === "start" && applies(item, q))
     .map((item) => ({
       id: item.id,
@@ -143,6 +179,8 @@ export function buildChecklist(q: Quote, settings: QuoteSettings): OnboardingIte
       doneAt: null,
       doneBy: null
     }));
+  // Nach dem Kick-off-Termin: was aus dem Demo-Call feststeht, dann der Rest
+  return [...base.slice(0, 1), ...knownFacts(q), ...base.slice(1)];
 }
 
 export function progress(items: OnboardingItem[]): { done: number; total: number; percent: number } {

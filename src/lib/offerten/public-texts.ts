@@ -52,7 +52,8 @@ const de = {
   saveFailed: "Nicht gespeichert. Bitte erneut versuchen.",
   stepLocked: "Diese Checkliste erstellen wir nach dem Call. Sie erscheint hier automatisch und wir schicken sie Ihnen per E-Mail.",
   stepDone: "Abgeschlossen",
-  stepCall: "Call"
+  stepCall: "Call",
+  untilCall: "Bitte erledigen Sie Ihre Punkte bis zum nächsten Call. So kommen wir zügig und effizient voran."
 };
 
 type Texts = Omit<typeof de, "phases" | "owner"> & {
@@ -76,7 +77,8 @@ const deDu: Texts = {
   onboardingLead: "Alle Schritte bis zum Go-live. Hak deine Punkte ab, sobald sie erledigt sind – wir sehen das sofort.",
   owner: { customer: "Du", elev8: "Elev8", both: "Gemeinsam" },
   live: "Du bist live. Willkommen bei Elev8!",
-  stepLocked: "Diese Checkliste erstellen wir nach dem Call. Sie erscheint hier automatisch und wir schicken sie dir per E-Mail."
+  stepLocked: "Diese Checkliste erstellen wir nach dem Call. Sie erscheint hier automatisch und wir schicken sie dir per E-Mail.",
+  untilCall: "Bitte erledige deine Punkte bis zum nächsten Call. So kommen wir zügig und effizient voran."
 };
 
 const en: Texts = {
@@ -126,7 +128,8 @@ const en: Texts = {
   saveFailed: "Not saved. Please try again.",
   stepLocked: "We create this checklist after the call. It appears here automatically and we email it to you.",
   stepDone: "Completed",
-  stepCall: "Call"
+  stepCall: "Call",
+  untilCall: "Please complete your items before the next call. That keeps us moving quickly and efficiently."
 };
 
 export type PublicTexts = Texts;

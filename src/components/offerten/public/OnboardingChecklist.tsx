@@ -66,6 +66,7 @@ export function OnboardingChecklist({
           <strong>{percent} %</strong> · {tx.progress.replace("{done}", String(done)).replace("{total}", String(items.length))}
         </p>
       </div>
+      {mode === "customer" && percent < 100 && <p className="pub-muted">{tx.untilCall}</p>}
       {error && (
         <p className="pub-error" role="alert">
           {tx.saveFailed}

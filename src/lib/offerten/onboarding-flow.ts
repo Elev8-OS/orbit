@@ -230,10 +230,10 @@ function bookingItem(phase: OnboardingPhase, lang: Lang, url: string): Onboardin
 
 const MAIL = {
   de: {
-    sie: { subject: "Ihre nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Guten Tag ${n}`, body: "Vielen Dank für das Gespräch. Wir haben Ihre Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin sehen Sie, was Sie erledigen und was wir übernehmen. Den nächsten Call buchen Sie direkt dort.", cta: "Checkliste öffnen" },
-    du: { subject: "Deine nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Hallo ${n}`, body: "Vielen Dank für das Gespräch. Wir haben deine Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin siehst du, was du erledigst und was wir übernehmen. Den nächsten Call buchst du direkt dort.", cta: "Checkliste öffnen" }
+    sie: { subject: "Ihre nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Guten Tag ${n}`, body: "Vielen Dank für das Gespräch. Wir haben Ihre Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin sehen Sie, was Sie erledigen und was wir übernehmen. Bitte erledigen Sie Ihre Punkte bis zum nächsten Call, den Sie direkt dort buchen.", cta: "Checkliste öffnen" },
+    du: { subject: "Deine nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Hallo ${n}`, body: "Vielen Dank für das Gespräch. Wir haben deine Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin siehst du, was du erledigst und was wir übernehmen. Bitte erledige deine Punkte bis zum nächsten Call, den du direkt dort buchst.", cta: "Checkliste öffnen" }
   },
-  en: { subject: "Your next onboarding checklist", heading: (p: string) => `Next up: ${p}`, hi: (n: string) => `Dear ${n},`, body: "Thank you for the call. We have updated your onboarding checklist for the next step. It shows what you do and what we take care of. You book the next call right there.", cta: "Open checklist" }
+  en: { subject: "Your next onboarding checklist", heading: (p: string) => `Next up: ${p}`, hi: (n: string) => `Dear ${n},`, body: "Thank you for the call. We have updated your onboarding checklist for the next step. It shows what you do and what we take care of. Please complete your items before the next call, which you book right there.", cta: "Open checklist" }
 } as const;
 const PHASE_LABEL = { de: { start: "Start", setup: "Einrichtung", golive: "Go-live" }, en: { start: "Start", setup: "Setup", golive: "Go-live" } } as const;
 
