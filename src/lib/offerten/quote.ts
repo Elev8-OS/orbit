@@ -19,7 +19,9 @@ export const lineSchema = z.object({
   unit: z.string().max(40),
   unitPrice: z.number().min(-1_000_000).max(1_000_000),
   discountPercent: z.number().min(0).max(100),
-  interval: z.enum(["once", "monthly", "yearly"])
+  interval: z.enum(["once", "monthly", "yearly"]),
+  /** Nur bei Positionen aus dem Konfigurator, deren Preis von Hand überschrieben wurde: der Standardpreis laut Preisliste. */
+  standardPrice: z.number().min(-1_000_000).max(1_000_000).nullable().optional()
 });
 export type QuoteLine = z.infer<typeof lineSchema>;
 
@@ -219,8 +221,13 @@ export function buildLines(
     });
   }
 
+  // Von Hand überschriebene Preise bleiben erhalten; der Standardpreis wird aus der aktuellen Preisliste nachgeführt.
+  const withOverrides = generated.map((l) => {
+    const prev = previous.find((p) => p.key === l.key);
+    return prev && prev.standardPrice != null ? { ...l, unitPrice: prev.unitPrice, standardPrice: l.unitPrice } : l;
+  });
   const custom = previous.filter((l) => !l.key);
-  return [...generated, ...custom];
+  return [...withOverrides, ...custom];
 }
 
 export function lineTotal(line: QuoteLine): number {

@@ -258,7 +258,9 @@
         "remove": "Remove line item",
         "moveUp": "Move up",
         "moveDown": "Move down",
-        "autoHint": "Quantity and price come from the package. The discount is up to you.",
+        "autoHint": "Quantity comes from the package. Price and discount are up to you.",
+        "standardPrice": "Standard price {price}",
+        "resetPrice": "Reset",
         "newTitle": "New item",
         "empty": "No line items yet. Pick a package above or add a line item."
       },
@@ -297,6 +299,8 @@
         "discarded": "Discarded",
         "duplicated": "Copied from {from}",
         "personalized": "Texts written by Noah",
+        "onboarding_fee_waived": "Onboarding fee removed, agreed in the call: {evidence}",
+        "onboarding_fee_adjusted": "Onboarding fee changed to {amount}, per the call: {evidence}",
         "follow_up_sent": "Followed up",
         "outcome_won": "Marked as won",
         "outcome_lost": "Marked as lost",
@@ -423,6 +427,8 @@
       "reverseCharge": "Reverse charge for countries",
       "reverseChargeHint": "ISO codes, comma-separated, e.g. DE, AT",
       "followUpDays": "Follow up after days",
+      "onboardingFee": "Onboarding fee (default)",
+      "onboardingFeeHint": "Included in every offer unless the call explicitly agreed to waive it or to change the price.",
       "connections": {
         "title": "Connections",
         "check": "Check again",

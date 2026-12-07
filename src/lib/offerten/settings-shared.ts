@@ -122,6 +122,8 @@ export const settingsSchema = z.object({
   reverseChargeCountries: z.array(z.string().regex(/^[A-Z]{2}$/)).default(["DE"]),
   /** Tage bis zum ersten Nachfassen nach dem Versand und zwischen weiteren Nachfass-Mails */
   followUpDays: z.number().int().min(1).max(60).default(4),
+  /** Onboarding-Gebühr, die in jeder Offerte enthalten ist, ausser im Gespräch wurde ausdrücklich etwas anderes vereinbart */
+  onboardingFee: z.number().min(0).max(1_000_000).default(590),
   /** Onboarding nach der Annahme: Link zur Terminbuchung und Vorlage der Checkliste */
   onboarding: z
     .object({
@@ -183,6 +185,7 @@ export const DEFAULT_SETTINGS: QuoteSettings = {
   addons: [],
   reverseChargeCountries: ["DE"],
   followUpDays: 4,
+  onboardingFee: 590,
   assistant: { name: "Noah", whatsapp: "+41585909971" },
   onboarding: DEFAULT_ONBOARDING,
   issuer: {

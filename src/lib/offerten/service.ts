@@ -116,16 +116,22 @@ function configFromAnalysis(settings: QuoteSettings, analysis: CallAnalysis | nu
 }
 
 /**
- * Im Gespräch genannte Onboarding-Gebühr als einmalige Position. Weicht die Währung von der Angebotswährung ab,
- * wird der Betrag übernommen und in der Beschreibung zur Prüfung markiert.
+ * Onboarding-Gebühr als einmalige Position. Sie ist standardmässig enthalten (Einstellung onboardingFee).
+ * Sie entfällt nur, wenn im Gespräch ausdrücklich ein Verzicht vereinbart wurde, und wird nur angepasst, wenn dort
+ * ein anderer Betrag genannt wurde. Weicht die Währung von der Angebotswährung ab, wird der Betrag übernommen und
+ * in der Beschreibung zur Prüfung markiert.
  */
-function onboardingLine(analysis: CallAnalysis | null, currency: string, lang: Lang): QuoteLine | null {
-  const fee = analysis?.onboardingFee;
-  if (fee === null || fee === undefined || fee < 0) return null;
-  const otherCurrency = analysis?.onboardingCurrency && analysis.onboardingCurrency.toUpperCase() !== currency.toUpperCase();
+function onboardingLine(analysis: CallAnalysis | null, settings: QuoteSettings, lang: Lang): { line: QuoteLine | null; change: "waived" | "adjusted" | null } {
+  if (analysis?.onboardingFeeWaived) return { line: null, change: "waived" };
+  const named = analysis?.onboardingFee;
+  const adjusted = named !== null && named !== undefined && named >= 0;
+  const fee = adjusted ? named : settings.onboardingFee;
+  if (fee === undefined || fee === null || fee <= 0) return { line: null, change: adjusted ? "adjusted" : null };
+  const otherCurrency =
+    adjusted && analysis?.onboardingCurrency && analysis.onboardingCurrency.toUpperCase() !== settings.currency.toUpperCase();
   const note = analysis?.onboardingNote?.trim();
   const detail = [
-    note || (lang === "de" ? "Einrichtung, Datenübernahme und Einführung, wie im Gespräch besprochen." : "Setup, data migration and introduction, as discussed."),
+    note || (lang === "de" ? "Einrichtung, Datenübernahme und Einführung." : "Setup, data migration and introduction."),
     otherCurrency
       ? lang === "de"
         ? `Im Gespräch genannt: ${analysis!.onboardingCurrency} ${fee}. Bitte Betrag prüfen.`
@@ -135,15 +141,18 @@ function onboardingLine(analysis: CallAnalysis | null, currency: string, lang: L
     .filter(Boolean)
     .join(" ");
   return {
-    id: `onboarding-${Date.now().toString(36)}`,
-    key: null,
-    title: lang === "de" ? "Onboarding" : "Onboarding",
-    detail,
-    qty: 1,
-    unit: lang === "de" ? "Pauschal" : "flat fee",
-    unitPrice: fee,
-    discountPercent: 0,
-    interval: "once"
+    line: {
+      id: `onboarding-${Date.now().toString(36)}`,
+      key: null,
+      title: "Onboarding",
+      detail,
+      qty: 1,
+      unit: lang === "de" ? "Pauschal" : "flat fee",
+      unitPrice: fee,
+      discountPercent: 0,
+      interval: "once"
+    },
+    change: adjusted ? "adjusted" : null
   };
 }
 
@@ -202,6 +211,7 @@ async function createDraft({ settings, transcript, analysis, prefill, owner, act
   };
   if (!recipient.company && analysis?.company) recipient.company = analysis.company;
 
+  const onboarding = onboardingLine(analysis, settings, language);
   return createQuote(
     {
       language,
@@ -218,7 +228,7 @@ async function createDraft({ settings, transcript, analysis, prefill, owner, act
       config,
       lines: [
         ...applyAgreedDiscount(buildLines(config, settings, language), analysis),
-        ...[onboardingLine(analysis, settings.currency, language)].filter((l): l is QuoteLine => Boolean(l))
+        ...(onboarding.line ? [onboarding.line] : [])
       ],
       texts: {
         salutation: analysis?.salutation?.trim() ?? "",
@@ -237,7 +247,18 @@ async function createDraft({ settings, transcript, analysis, prefill, owner, act
     },
     settings.numberPrefix,
     actor
-  ).then((quote) => personalizeDraft(quote, settings, owner.name || "Elev8"));
+  )
+    .then(async (quote) => {
+      if (onboarding.change) {
+        await logEvent(quote.id, "Noah", "onboarding_fee", {
+          change: onboarding.change,
+          amount: onboarding.line?.unitPrice ?? 0,
+          evidence: analysis?.onboardingFeeEvidence ?? null
+        });
+      }
+      return quote;
+    })
+    .then((quote) => personalizeDraft(quote, settings, owner.name || "Elev8"));
 }
 
 /**

@@ -29,6 +29,8 @@ export const analysisSchema = z.object({
   onboardingFee: z.number().min(0).max(1_000_000).nullable().default(null),
   onboardingCurrency: z.string().max(8).nullable().default(null),
   onboardingNote: z.string().nullable().default(null),
+  onboardingFeeWaived: z.boolean().default(false),
+  onboardingFeeEvidence: z.string().nullable().default(null),
   salutation: z.string().nullable().default(null),
   needs: z.array(z.string()),
   summary: z.string()
@@ -97,6 +99,16 @@ const TOOL = {
         type: ["string", "null"],
         description: "Währung der genannten Onboarding-Gebühr (z.B. USD, CHF, EUR), falls genannt, sonst null."
       },
+      onboardingFeeWaived: {
+        type: "boolean",
+        description:
+          "true nur, wenn ein Elev8-Mitarbeiter im Gespräch ausdrücklich zugesagt hat, auf die Onboarding-Gebühr zu verzichten (z.B. 'das Onboarding schenken wir euch'). Allgemeine Preisverhandlungen, Rabatte auf das Abo oder vage Aussagen reichen nicht. Im Zweifel false."
+      },
+      onboardingFeeEvidence: {
+        type: ["string", "null"],
+        description:
+          "Wenn onboardingFeeWaived true ist oder onboardingFee gesetzt wurde: die Stelle im Gespräch, die das belegt (wer sagte was, kurz in eigenen Worten). Sonst null."
+      },
       onboardingNote: {
         type: ["string", "null"],
         description: "Kurz, was zum Onboarding vereinbart wurde (z.B. 'inkl. Datenmigration und Schulung'), sonst null."
@@ -116,7 +128,7 @@ const TOOL = {
     required: [
       "offerRequested", "confidence", "evidence", "language", "company", "contactName", "contactEmail", "units",
       "bookingsPerYear", "model", "billing", "channelManager", "startDate", "addressForm", "agreedDiscountPercent",
-      "pricingDiscussed", "nextStep", "onboardingFee", "onboardingCurrency", "onboardingNote", "salutation", "needs", "summary"
+      "pricingDiscussed", "nextStep", "onboardingFee", "onboardingCurrency", "onboardingNote", "onboardingFeeWaived", "onboardingFeeEvidence", "salutation", "needs", "summary"
     ]
   }
 } as const;
@@ -125,6 +137,7 @@ const SYSTEM = `Du analysierst Transkripte von Demo-Calls der Elev8 Suite, einer
 Elev8 verkauft zwei Preismodelle: "Per Unit" (Abo pro Einheit und Monat, 12 Monate Laufzeit, monatlich oder jährlich bezahlt) und "Per Booking" (Prepaid-Kontingent von 50, 250 oder 1000 Buchungen, optional mit Channel Manager).
 Deine Aufgabe: Erkennen, ob der Interessent eine Offerte bzw. ein Angebot wünscht, und die Eckdaten für dieses Angebot herausziehen.
 Sei streng: Nur wenn ein Angebot wirklich verlangt oder verbindlich zugesagt wurde, ist offerRequested true. Erfinde keine Zahlen; was nicht genannt wurde, ist null oder "unknown".
+Die Onboarding-Gebühr ist standardmässig in jeder Offerte enthalten. Setze onboardingFeeWaived oder onboardingFee nur, wenn im Gespräch ausdrücklich ein Verzicht oder ein anderer Betrag vereinbart wurde, und belege es in onboardingFeeEvidence.
 Teilnehmer mit diesen Domains gehören zu Elev8 und sind NICHT der Interessent: {internal}.`;
 
 export const analysisConfigured = claudeConfigured;

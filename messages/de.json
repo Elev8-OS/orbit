@@ -258,7 +258,9 @@
         "remove": "Position entfernen",
         "moveUp": "Nach oben",
         "moveDown": "Nach unten",
-        "autoHint": "Menge und Preis kommen aus dem Paket. Rabatt ist frei wählbar.",
+        "autoHint": "Menge kommt aus dem Paket. Preis und Rabatt sind frei wählbar.",
+        "standardPrice": "Standardpreis {price}",
+        "resetPrice": "Zurücksetzen",
         "newTitle": "Neue Position",
         "empty": "Noch keine Positionen. Wähle oben ein Paket oder füge eine Position hinzu."
       },
@@ -297,6 +299,8 @@
         "discarded": "Verworfen",
         "duplicated": "Kopiert aus {from}",
         "personalized": "Texte von Noah geschrieben",
+        "onboarding_fee_waived": "Onboarding-Gebühr entfernt, laut Call vereinbart: {evidence}",
+        "onboarding_fee_adjusted": "Onboarding-Gebühr auf {amount} angepasst, laut Call: {evidence}",
         "follow_up_sent": "Nachgefasst",
         "outcome_won": "Als gewonnen markiert",
         "outcome_lost": "Als verloren markiert",
@@ -423,6 +427,8 @@
       "reverseCharge": "Reverse Charge für Länder",
       "reverseChargeHint": "ISO-Codes, kommagetrennt, z.B. DE, AT",
       "followUpDays": "Nachfassen nach Tagen",
+      "onboardingFee": "Onboarding-Gebühr (Standard)",
+      "onboardingFeeHint": "Steht in jeder Offerte, ausser im Call wurde ausdrücklich ein Verzicht oder ein anderer Preis vereinbart.",
       "connections": {
         "title": "Verbindungen",
         "check": "Erneut prüfen",

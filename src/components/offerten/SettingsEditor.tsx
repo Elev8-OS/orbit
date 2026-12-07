@@ -119,6 +119,11 @@ export function SettingsEditor({ initial, defaults, canEdit }: Props) {
               <span className="of-hint">{t("reverseChargeHint")}</span>
             </label>
             <label className="of-field">
+              <span className="field-label">{t("onboardingFee")}</span>
+              <NumberField value={s.onboardingFee ?? 590} min={0} step={10} onChange={(n) => set({ onboardingFee: n })} />
+              <span className="of-hint">{t("onboardingFeeHint")}</span>
+            </label>
+            <label className="of-field">
               <span className="field-label">{t("followUpDays")}</span>
               <NumberField value={s.followUpDays ?? 4} min={1} max={60} step={1} onChange={(n) => set({ followUpDays: Math.round(n) })} />
             </label>

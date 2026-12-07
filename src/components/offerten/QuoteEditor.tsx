@@ -691,7 +691,19 @@ export function QuoteEditor({ initial, events, settings, user, mailProvider, ghl
                         <input value={line.unit} disabled={auto} onChange={(e) => setLine(line.id, { unit: e.target.value })} />
                       </Field>
                       <Field label={t("lines.price")} compact>
-                        <NumberField value={line.unitPrice} disabled={auto} onChange={(unitPrice) => setLine(line.id, { unitPrice })} />
+                        <NumberField
+                          value={line.unitPrice}
+                          onChange={(unitPrice) =>
+                            setLine(
+                              line.id,
+                              auto
+                                ? unitPrice === (line.standardPrice ?? line.unitPrice)
+                                  ? { unitPrice, standardPrice: null }
+                                  : { unitPrice, standardPrice: line.standardPrice ?? line.unitPrice }
+                                : { unitPrice }
+                            )
+                          }
+                        />
                       </Field>
                       <Field label={t("lines.discount")} compact>
                         <NumberField
@@ -712,6 +724,14 @@ export function QuoteEditor({ initial, events, settings, user, mailProvider, ghl
                       </Field>
                       <div className="of-line-total">{docLine?.totalText}</div>
                     </div>
+                    {auto && line.standardPrice != null && (
+                      <p className="of-muted of-small">
+                        {t("lines.standardPrice", { price: money(line.standardPrice) })}{" "}
+                        <button type="button" className="button-ghost" onClick={() => setLine(line.id, { unitPrice: line.standardPrice as number, standardPrice: null })}>
+                          {t("lines.resetPrice")}
+                        </button>
+                      </p>
+                    )}
                     {auto && <p className="of-muted of-small">{t("lines.autoHint")}</p>}
                   </li>
                 );
@@ -803,9 +823,14 @@ export function QuoteEditor({ initial, events, settings, user, mailProvider, ghl
                     <span>
                       {e.type === "duplicated"
                         ? t("history.duplicated", { from: String(e.detail?.from ?? "") })
-                        : t.has(`history.${e.type}`)
-                          ? t(`history.${e.type}` as "history.created")
-                          : e.type}
+                        : e.type === "onboarding_fee"
+                          ? t(e.detail?.change === "waived" ? "history.onboarding_fee_waived" : "history.onboarding_fee_adjusted", {
+                              amount: String(e.detail?.amount ?? ""),
+                              evidence: String(e.detail?.evidence ?? "–")
+                            })
+                          : t.has(`history.${e.type}`)
+                            ? t(`history.${e.type}` as "history.created")
+                            : e.type}
                       {e.actor ? ` · ${e.actor}` : ""}
                     </span>
                     <time className="of-muted" dateTime={e.at} suppressHydrationWarning>
