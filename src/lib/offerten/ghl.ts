@@ -19,7 +19,7 @@ const locationId = () => process.env.GHL_LOCATION_ID ?? "";
 async function ghl<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${process.env.GHL_API_TOKEN}`);
-  headers.set("Version", VERSION);
+  if (!headers.has("Version")) headers.set("Version", VERSION);
   headers.set("Accept", "application/json");
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const res = await fetch(`${BASE}${path}`, { ...init, headers, cache: "no-store", signal: AbortSignal.timeout(30_000) });
@@ -243,8 +243,9 @@ export async function newOpportunityTarget(lang: "de" | "en"): Promise<{ pipelin
     list.find((p) => (lang === "de" ? /dach/i : /bali/i).test(p.name)) ||
     list[0];
   if (!pipeline?.stages.length) return null;
-  const wantedStage = (process.env.GHL_NEW_OPPORTUNITY_STAGE_NAME || "").toLowerCase();
-  const stage = (wantedStage && pipeline.stages.find((s) => s.name.toLowerCase() === wantedStage)) || pipeline.stages[0];
+  // Neue Opportunities entstehen nach einem geführten Demo-Call: Stufe "Demo Completed", sonst die erste
+  const wantedStage = (process.env.GHL_NEW_OPPORTUNITY_STAGE_NAME || "Demo Completed").toLowerCase();
+  const stage = pipeline.stages.find((s) => s.name.toLowerCase() === wantedStage) || pipeline.stages[0];
   return { pipelineId: pipeline.id, stageId: stage.id };
 }
 
@@ -318,7 +319,37 @@ export async function setContactField(contactId: string, fieldKey: string, value
 
 /** Schreibt einen Text in die Beschreibung eines Termins (erscheint, wo GHL die Beschreibung in Einladungen übernimmt). */
 export async function updateAppointmentDescription(appointmentId: string, description: string): Promise<void> {
-  await ghl(`/calendars/events/appointments/${encodeURIComponent(appointmentId)}`, { method: "PUT", body: JSON.stringify({ description }) });
+  await ghl(`/calendars/events/appointments/${encodeURIComponent(appointmentId)}`, {
+    method: "PUT",
+    headers: { Version: APPOINTMENT_VERSION },
+    body: JSON.stringify({ description, toNotify: false })
+  });
+}
+
+const APPOINTMENT_VERSION = "2021-04-15";
+
+export type GhlAppointment = { id: string; title: string; calendarId: string; startTime: string; endTime: string; status: string; assignedUserId: string | null };
+
+export async function contactAppointments(contactId: string): Promise<GhlAppointment[]> {
+  const data = await ghl<{ events?: Record<string, unknown>[] }>(`/contacts/${encodeURIComponent(contactId)}/appointments`, { headers: { Version: APPOINTMENT_VERSION } });
+  return (data.events ?? []).map((e) => ({
+    id: String(e.id ?? ""),
+    title: String(e.title ?? ""),
+    calendarId: String(e.calendarId ?? ""),
+    startTime: String(e.startTime ?? ""),
+    endTime: String(e.endTime ?? ""),
+    status: String(e.appointmentStatus ?? e.status ?? ""),
+    assignedUserId: e.assignedUserId ? String(e.assignedUserId) : null
+  }));
+}
+
+/** Setzt den Terminstatus. toNotify true lässt die Follow-up-Automationen in GHL laufen. */
+export async function setAppointmentStatus(appointmentId: string, status: "showed" | "noshow" | "cancelled"): Promise<void> {
+  await ghl(`/calendars/events/appointments/${encodeURIComponent(appointmentId)}`, {
+    method: "PUT",
+    headers: { Version: APPOINTMENT_VERSION },
+    body: JSON.stringify({ appointmentStatus: status, toNotify: true })
+  });
 }
 
 export function contactUrl(contactId: string): string {

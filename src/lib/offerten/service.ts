@@ -5,6 +5,7 @@ import { buildDocument, type QuoteDocument } from "./document";
 import { getTranscript, internalDomains, isInternalEmail, type Transcript } from "./fireflies";
 import * as ghl from "./ghl";
 import { acceptUrl } from "./links";
+import { applyAppointmentStatus } from "./appointment-status";
 import { advanceOnboarding } from "./onboarding-flow";
 import { findOpenOnboardingByEmails } from "./onboarding";
 import { renderQuotePdf } from "./pdf";
@@ -375,6 +376,15 @@ export async function processMeeting(meetingId: string): Promise<void> {
         quoteId: customer.quoteId,
         reason: result.ok ? (result.generated ? `Onboarding: Checkliste „${result.generated}“ erzeugt` : "Onboarding: letzter Call abgeschlossen") : `Onboarding: ${result.error}`
       });
+      return;
+    }
+    // Terminstatus in GHL (showed/noshow) nach dem Demo-Call; bei No-Show ist hier Schluss
+    const status = await applyAppointmentStatus(transcript).catch((err) => {
+      console.error(`Offerten: Terminstatus für ${meetingId}:`, err);
+      return { handled: false } as { handled: boolean; note?: string };
+    });
+    if (status.handled) {
+      await finishMeeting(meetingId, { ...base, status: "no_offer", reason: status.note ?? "No-Show" });
       return;
     }
     if (!analysisConfigured()) {

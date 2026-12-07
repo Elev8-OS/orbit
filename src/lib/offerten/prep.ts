@@ -102,6 +102,8 @@ export type PrepResult = { ok: true; skipped?: "duplicate" } | { ok: false; erro
 export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult> {
   if (!ghl.ghlConfigured()) return { ok: false, error: "GHL nicht konfiguriert" };
   if (!claudeConfigured()) return { ok: false, error: "ANTHROPIC_API_KEY fehlt" };
+  // Nur für Termine, die noch bevorstehen (Playbook: vergangene oder abgesagte Termine nie anfassen)
+  if (hook.startTime && new Date(hook.startTime).getTime() < Date.now()) return { ok: true, skipped: "duplicate" };
   const inserted = await sql`
     INSERT INTO demo_preps (appointment_id, contact_id, start_at) VALUES (${hook.appointmentId}, ${hook.contactId}, ${hook.startTime ? new Date(hook.startTime) : null})
     ON CONFLICT (appointment_id) DO NOTHING RETURNING id`;
