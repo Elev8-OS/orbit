@@ -29,7 +29,7 @@ import {
   type QuoteTexts,
   type Recipient
 } from "@/lib/offerten/quote";
-import type { QuoteSettings } from "@/lib/offerten/settings-shared";
+import { isReverseCharge, type QuoteSettings } from "@/lib/offerten/settings-shared";
 import type { Quote, QuoteEvent } from "@/lib/offerten/store";
 import { ContactPicker, type Prefill } from "./ContactPicker";
 import { GhlStatus } from "./GhlStatus";
@@ -233,7 +233,7 @@ export function QuoteEditor({ initial, events, settings, user, mailProvider, ghl
   );
   const doc = useMemo(() => buildDocument(docQuote, settings), [docQuote, settings]);
   const tier = tierForUnits(settings.perUnit.tiers, draft.config.units);
-  const reverseCharge = (settings.reverseChargeCountries ?? ["DE"]).includes(draft.recipient.country);
+  const reverseCharge = isReverseCharge(draft.recipient.country, settings);
 
   /** Texte und Mail aus Gespräch und GHL-Verlauf neu schreiben lassen. */
   const personalize = async (addressForm?: "du" | "sie") => {

@@ -32,6 +32,7 @@ export const analysisSchema = z.object({
   onboardingFeeWaived: z.boolean().default(false),
   onboardingFeeEvidence: z.string().nullable().default(null),
   salutation: z.string().nullable().default(null),
+  country: z.string().regex(/^[A-Z]{2}$/).nullable().default(null),
   needs: z.array(z.string()),
   summary: z.string()
 });
@@ -113,6 +114,11 @@ const TOOL = {
         type: ["string", "null"],
         description: "Kurz, was zum Onboarding vereinbart wurde (z.B. 'inkl. Datenmigration und Schulung'), sonst null."
       },
+      country: {
+        type: ["string", "null"],
+        description:
+          "ISO-3166-Ländercode (z.B. DE, AT, CH, FR) des Landes, in dem das Unternehmen des Interessenten seinen Sitz hat. Nur wenn aus dem Gespräch erkennbar (genannter Ort, Adresse, Landesvorwahl oder Währung/Rechtsform wie GmbH, AG, SRL), sonst null. Nicht raten."
+      },
       salutation: {
         type: ["string", "null"],
         description:
@@ -128,7 +134,7 @@ const TOOL = {
     required: [
       "offerRequested", "confidence", "evidence", "language", "company", "contactName", "contactEmail", "units",
       "bookingsPerYear", "model", "billing", "channelManager", "startDate", "addressForm", "agreedDiscountPercent",
-      "pricingDiscussed", "nextStep", "onboardingFee", "onboardingCurrency", "onboardingNote", "onboardingFeeWaived", "onboardingFeeEvidence", "salutation", "needs", "summary"
+      "pricingDiscussed", "nextStep", "onboardingFee", "onboardingCurrency", "onboardingNote", "onboardingFeeWaived", "onboardingFeeEvidence", "country", "salutation", "needs", "summary"
     ]
   }
 } as const;

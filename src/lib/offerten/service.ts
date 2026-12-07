@@ -24,9 +24,11 @@ import {
   claimMeeting,
   createQuote,
   finishMeeting,
+  getQuote,
   logEvent,
   openQuoteForMeeting,
   saveGhlSync,
+  setGhlLink,
   updateDraft,
   type GhlSyncResult,
   type Quote
@@ -210,6 +212,7 @@ async function createDraft({ settings, transcript, analysis, prefill, owner, act
     company: analysis?.company ?? ""
   };
   if (!recipient.company && analysis?.company) recipient.company = analysis.company;
+  if (!recipient.country && analysis?.country) recipient.country = analysis.country;
 
   const onboarding = onboardingLine(analysis, settings, language);
   return createQuote(
@@ -278,6 +281,63 @@ export async function personalizeDraft(quote: Quote, settings: QuoteSettings, se
   }
 }
 
+/**
+ * Sorgt dafür, dass zur Offerte ein GHL-Kontakt und eine Opportunity existieren. Fehlt der Kontakt, wird er (mit Land)
+ * angelegt, fehlt die Opportunity, entsteht sie in der Pipeline nach Sprache (DACH/Bali) in der ersten Stufe.
+ * Vorhandenes wird nie überschrieben. Scheitert GHL, bleibt die Offerte unverändert und der Fehler steht im Verlauf.
+ */
+export async function ensureGhlForQuote(quote: Quote, actor: string): Promise<Quote> {
+  if (!ghl.ghlConfigured()) return quote;
+  if (quote.ghlContactId && quote.ghlOpportunityId) return quote;
+  const created = { contact: false, opportunity: false };
+  try {
+    let contactId = quote.ghlContactId;
+    if (!contactId) {
+      const r = quote.recipient;
+      if (!r.email) return quote;
+      let contact = await ghl.findContactByEmail(r.email);
+      if (!contact) {
+        const parts = (r.name || "").trim().split(/\s+/);
+        contact = await ghl.upsertContact({
+          firstName: r.firstName || parts[0] || "",
+          lastName: parts.length > 1 ? parts.slice(1).join(" ") : "",
+          email: r.email,
+          companyName: r.company,
+          phone: r.phone,
+          country: r.country
+        });
+        created.contact = true;
+      }
+      contactId = contact.id;
+    }
+    let opportunityId = quote.ghlOpportunityId;
+    let pipelineId = quote.ghlPipelineId;
+    if (!opportunityId) {
+      const existing = ghl.pickOpportunity(await ghl.opportunitiesForContact(contactId).catch(() => []));
+      if (existing) {
+        opportunityId = existing.id;
+        pipelineId = existing.pipelineId;
+      } else {
+        const target = await ghl.newOpportunityTarget(quote.language);
+        if (target) {
+          const who = quote.recipient.company || quote.recipient.name || quote.recipient.email;
+          const opp = await ghl.createOpportunity({ contactId, name: `${who} – Elev8 Suite`, pipelineId: target.pipelineId, stageId: target.stageId });
+          opportunityId = opp.id;
+          pipelineId = target.pipelineId;
+          created.opportunity = true;
+        }
+      }
+    }
+    await setGhlLink(quote.id, { ghlContactId: contactId, ghlOpportunityId: opportunityId, ghlPipelineId: pipelineId });
+    if (created.contact || created.opportunity) await logEvent(quote.id, actor, "ghl_created", created);
+    return (await getQuote(quote.id)) ?? quote;
+  } catch (err) {
+    console.error(`Offerte ${quote.number}: GHL-Kontakt oder Opportunity nicht angelegt:`, err);
+    await logEvent(quote.id, actor, "ghl_create_failed", { error: err instanceof Error ? err.message.slice(0, 300) : String(err) }).catch(() => {});
+    return quote;
+  }
+}
+
 // ── Webhook: Call nach Abschluss automatisch prüfen ─────────
 
 /**
@@ -324,7 +384,7 @@ export async function processMeeting(meetingId: string): Promise<void> {
     const contact = await findProspect(transcript, analysis);
     const prefill = contact ? await prefillFromGhl(contact) : null;
     const ownerEmail = transcript.organizerEmail ?? "";
-    const quote = await createDraft({
+    const draft = await createDraft({
       settings,
       transcript,
       analysis,
@@ -332,8 +392,9 @@ export async function processMeeting(meetingId: string): Promise<void> {
       owner: { id: null, name: ownerEmail ? nameFromEmail(ownerEmail) : "", email: ownerEmail },
       actor: "Fireflies"
     });
+    const quote = await ensureGhlForQuote(draft, "Orbit");
     await finishMeeting(meetingId, { ...base, status: "quote_created", reason: analysis.evidence, analysis, quoteId: quote.id });
-    await notifyOwner(quote, analysis, Boolean(contact));
+    await notifyOwner(quote, analysis, Boolean(quote.ghlContactId));
   } catch (err) {
     console.error(`Offerten: Call ${meetingId} nicht verarbeitet:`, err);
     await finishMeeting(meetingId, { status: "error", reason: err instanceof Error ? err.message.slice(0, 500) : "Unbekannter Fehler" }).catch(

@@ -15,7 +15,7 @@ import {
   type QuoteTexts,
   type Recipient
 } from "./quote";
-import { fillTemplate, formatPhone, whatsappLink, type QuoteSettings } from "./settings-shared";
+import { fillTemplate, formatPhone, isReverseCharge, whatsappLink, type QuoteSettings } from "./settings-shared";
 
 /**
  * Bereitet eine Offerte für die Ausgabe auf. PDF, Excel und die Vorschau im Editor nutzen dieses Modell,
@@ -125,7 +125,7 @@ export function buildDocument(q: QuoteForDocument, settings: QuoteSettings): Quo
   }));
 
   const country = (q.recipient.country ?? "").toUpperCase();
-  const reverseCharge = Boolean(country && (settings.reverseChargeCountries ?? ["DE"]).includes(country));
+  const reverseCharge = isReverseCharge(country, settings);
   const t = computeTotals(q.lines, taxPercent);
   const totals: DocTotalRow[] = [];
   const intervalRows: [Interval, string, number][] = [
@@ -178,7 +178,7 @@ export function buildDocument(q: QuoteForDocument, settings: QuoteSettings): Quo
       // Telefonnummer der Sales-Person bewusst nicht auf dem Angebot: für Fragen ist Noah da (WhatsApp, 24/7)
       phone: ""
     },
-    taxNote: reverseCharge ? labels.reverseCharge : labels.vatNote,
+    taxNote: reverseCharge ? (country === "DE" ? labels.reverseCharge : labels.reverseChargeEu) : labels.vatNote,
     reverseCharge,
     customerVatId: reverseCharge ? (q.recipient.vatId ?? "") : "",
     salutation: q.texts.salutation?.trim() || defaultSalutation(q),

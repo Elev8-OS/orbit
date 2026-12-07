@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireOffertenUser } from "@/lib/offerten/access";
 import { acceptUrl, withAcceptLink } from "@/lib/offerten/links";
 import { sendQuoteMail } from "@/lib/offerten/mailer";
-import { documentFor, refreshLines, renderFile, syncToGhl } from "@/lib/offerten/service";
+import { documentFor, ensureGhlForQuote, refreshLines, renderFile, syncToGhl } from "@/lib/offerten/service";
 import { getSettings } from "@/lib/offerten/settings";
 import { claimSend, getQuote, logEvent, markSent, releaseSend } from "@/lib/offerten/store";
 
@@ -80,7 +80,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   });
   await logEvent(id, user.name, "sent", { to: input.to, cc: input.cc, formats, provider: sent.provider, subject: input.subject });
 
-  const fresh = (await getQuote(id))!;
+  const fresh = await ensureGhlForQuote((await getQuote(id))!, user.name);
   const ghl = await syncToGhl({ ...fresh, ownerName: user.name, ownerEmail: user.email }, files, settings, user.name);
   return Response.json({ ok: true, provider: sent.provider, ghl });
 }

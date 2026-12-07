@@ -75,13 +75,39 @@ const COUNTRY_NAMES: Record<string, string> = {
   ID: "Indonesia"
 };
 
+let countryLookup: Map<string, string> | null = null;
+
+/** ISO-Ländercode aus einem Code oder einem Ländernamen (Deutsch oder Englisch), sonst leer. */
+export function countryCode(value: string | null | undefined): string {
+  const v = (value ?? "").trim();
+  if (!v) return "";
+  if (/^[A-Za-z]{2}$/.test(v)) return v.toUpperCase();
+  if (!countryLookup) {
+    countryLookup = new Map();
+    const names = [new Intl.DisplayNames(["en"], { type: "region" }), new Intl.DisplayNames(["de"], { type: "region" })];
+    for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+      for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+        const code = a + b;
+        for (const n of names) {
+          const name = n.of(code);
+          if (name && name !== code) countryLookup.set(name.toLowerCase(), code);
+        }
+      }
+    }
+    for (const [alias, code] of [["schweiz", "CH"], ["suisse", "CH"], ["svizzera", "CH"], ["österreich", "AT"], ["deutschland", "DE"], ["uk", "GB"]]) {
+      countryLookup.set(alias, code);
+    }
+  }
+  return countryLookup.get(v.toLowerCase()) ?? "";
+}
+
 const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 
 function toContact(c: RawContact): GhlContact {
   const firstName = c.firstName?.trim() ?? "";
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ").trim() || c.contactName || c.name || "";
   const cityLine = [c.postalCode, c.city].filter(Boolean).join(" ");
-  const country = (c.country ?? "").trim().toUpperCase();
+  const country = countryCode(c.country);
   const countryLine = [c.state, COUNTRY_NAMES[country] ?? c.country].filter(Boolean).join(", ");
   return {
     id: c.id,
@@ -187,6 +213,54 @@ export async function pipelines(): Promise<GhlPipeline[]> {
 
 export async function updateOpportunity(id: string, body: { pipelineStageId?: string; monetaryValue?: number }) {
   await ghl(`/opportunities/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+/** Legt einen Kontakt an oder aktualisiert den vorhandenen mit derselben E-Mail (Upsert, keine Duplikate). */
+export async function upsertContact(input: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  companyName: string;
+  phone: string;
+  country: string;
+}): Promise<GhlContact> {
+  const body: Record<string, unknown> = { locationId: locationId(), email: input.email, source: "Orbit Offerte", tags: ["orbit-offerte"] };
+  if (input.firstName) body.firstName = input.firstName;
+  if (input.lastName) body.lastName = input.lastName;
+  if (input.companyName) body.companyName = input.companyName;
+  if (input.phone) body.phone = input.phone;
+  if (/^[A-Z]{2}$/.test(input.country)) body.country = input.country;
+  const data = await ghl<{ contact: RawContact }>(`/contacts/upsert`, { method: "POST", body: JSON.stringify(body) });
+  return toContact(data.contact);
+}
+
+/** Pipeline und Stufe für neue Opportunities: Name per Umgebungsvariable, sonst nach Sprache (DACH/Bali), sonst die erste. */
+export async function newOpportunityTarget(lang: "de" | "en"): Promise<{ pipelineId: string; stageId: string } | null> {
+  const list = await pipelines();
+  const wantedPipeline = (process.env.GHL_NEW_OPPORTUNITY_PIPELINE_NAME || "").toLowerCase();
+  const pipeline =
+    (wantedPipeline && list.find((p) => p.name.toLowerCase() === wantedPipeline)) ||
+    list.find((p) => (lang === "de" ? /dach/i : /bali/i).test(p.name)) ||
+    list[0];
+  if (!pipeline?.stages.length) return null;
+  const wantedStage = (process.env.GHL_NEW_OPPORTUNITY_STAGE_NAME || "").toLowerCase();
+  const stage = (wantedStage && pipeline.stages.find((s) => s.name.toLowerCase() === wantedStage)) || pipeline.stages[0];
+  return { pipelineId: pipeline.id, stageId: stage.id };
+}
+
+export async function createOpportunity(input: { contactId: string; name: string; pipelineId: string; stageId: string }): Promise<{ id: string }> {
+  const data = await ghl<{ opportunity: { id: string } }>(`/opportunities/`, {
+    method: "POST",
+    body: JSON.stringify({
+      locationId: locationId(),
+      pipelineId: input.pipelineId,
+      pipelineStageId: input.stageId,
+      contactId: input.contactId,
+      name: input.name,
+      status: "open"
+    })
+  });
+  return { id: data.opportunity.id };
 }
 
 // ── Ablage ──────────────────────────────────────────────────

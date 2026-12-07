@@ -25,7 +25,7 @@ export default async function AcceptPage({ params }: { params: Promise<{ token: 
   const who = quote.recipient.company || quote.recipient.name;
   const footer = [doc.issuer.company, ...doc.issuer.addressLines, doc.issuer.taxId].filter(Boolean).join(" · ");
   const onboarding = state === "already_accepted" ? await getOnboardingByQuote(quote.id) : null;
-  const askVatId = doc.reverseCharge || (settings.reverseChargeCountries ?? []).includes(quote.recipient.country);
+  const askVatId = doc.reverseCharge;
 
   return (
     <PublicShell label={tx.offer} meta={quote.number} footer={footer}>

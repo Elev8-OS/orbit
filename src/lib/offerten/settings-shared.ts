@@ -105,6 +105,19 @@ export const DEFAULT_ONBOARDING: { bookingUrl: string; items: OnboardingTemplate
   ]
 };
 
+/** Mitgliedstaaten der EU: Für Kunden dort gilt Reverse Charge (B2B-Leistung eines Schweizer Unternehmens). */
+export const EU_COUNTRIES = [
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE",
+  "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"
+] as const;
+
+/** Reverse Charge gilt für alle EU-Länder und für weitere Länder, die in den Einstellungen ergänzt sind. */
+export function isReverseCharge(country: string | null | undefined, settings: Pick<QuoteSettingsShape, "reverseChargeCountries">): boolean {
+  const c = (country ?? "").trim().toUpperCase();
+  return Boolean(c && ((EU_COUNTRIES as readonly string[]).includes(c) || (settings.reverseChargeCountries ?? []).includes(c)));
+}
+type QuoteSettingsShape = { reverseChargeCountries?: string[] };
+
 export const settingsSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   validityDays: z.number().int().min(1).max(365),
@@ -119,7 +132,7 @@ export const settingsSchema = z.object({
   }),
   addons: z.array(addonSchema).default([]),
   /** Länder (ISO-Code), für die auf dem Angebot das Reverse-Charge-Verfahren vermerkt wird */
-  reverseChargeCountries: z.array(z.string().regex(/^[A-Z]{2}$/)).default(["DE"]),
+  reverseChargeCountries: z.array(z.string().regex(/^[A-Z]{2}$/)).default([]),
   /** Tage bis zum ersten Nachfassen nach dem Versand und zwischen weiteren Nachfass-Mails */
   followUpDays: z.number().int().min(1).max(60).default(4),
   /** Onboarding-Gebühr, die in jeder Offerte enthalten ist, ausser im Gespräch wurde ausdrücklich etwas anderes vereinbart */
@@ -183,7 +196,7 @@ export const DEFAULT_SETTINGS: QuoteSettings = {
   },
   // Zusatzleistungen (z.B. Coins) erst aufnehmen, wenn sie produktiv verfügbar sind
   addons: [],
-  reverseChargeCountries: ["DE"],
+  reverseChargeCountries: [],
   followUpDays: 4,
   onboardingFee: 590,
   assistant: { name: "Noah", whatsapp: "+41585909971" },
