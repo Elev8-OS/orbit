@@ -3,7 +3,7 @@
  * Benötigt GHL_API_TOKEN (Private Integration Token der Subaccount-Location) und GHL_LOCATION_ID.
  * Nötige Scopes: contacts.readonly, contacts.write, opportunities.readonly, opportunities.write,
  * locations.readonly, locations/customFields.readonly, medias.write, users.readonly,
- * conversations.readonly, conversations/message.readonly.
+ * conversations.readonly, conversations/message.readonly, calendars/events.write (Demo-Call-Vorbereitung).
  * Der Token muss im Sub-Account (Location) selbst erstellt werden, nicht auf Agenturebene.
  */
 
@@ -150,14 +150,14 @@ export async function searchContacts(q: string): Promise<GhlContact[]> {
 
 // ── Benutzerdefinierte Felder (über den fieldKey aufgelöst, damit IDs nicht im Code stehen) ──
 
-let fieldCache: { at: number; byKey: Map<string, { id: string; dataType: string }> } | null = null;
+let fieldCache: { at: number; byKey: Map<string, { id: string; dataType: string; name: string }> } | null = null;
 
 async function customFields() {
   if (fieldCache && Date.now() - fieldCache.at < 10 * 60_000) return fieldCache.byKey;
-  const data = await ghl<{ customFields: { id: string; fieldKey: string; dataType: string }[] }>(
+  const data = await ghl<{ customFields: { id: string; fieldKey: string; dataType: string; name?: string }[] }>(
     `/locations/${locationId()}/customFields?model=all`
   );
-  const byKey = new Map(data.customFields.map((f) => [f.fieldKey, { id: f.id, dataType: f.dataType }]));
+  const byKey = new Map(data.customFields.map((f) => [f.fieldKey, { id: f.id, dataType: f.dataType, name: f.name ?? f.fieldKey }]));
   fieldCache = { at: Date.now(), byKey };
   return byKey;
 }
@@ -298,6 +298,27 @@ export async function uploadToContactField(
     body: form
   });
   return Object.values(data.uploadedFiles ?? {})[0] ?? "";
+}
+
+/** Benutzerdefinierte Felder eines Kontakts mit Name und Wert, leere ausgelassen. */
+export async function contactFieldList(contact: GhlContact): Promise<{ label: string; value: string }[]> {
+  const byId = new Map([...(await customFields()).values()].map((f) => [f.id, f.name]));
+  return Object.entries(contact.custom)
+    .map(([id, v]) => ({ label: byId.get(id) ?? "", value: Array.isArray(v) ? v.join(", ") : typeof v === "object" || v == null ? "" : String(v).trim() }))
+    .filter((f) => f.label && f.value);
+}
+
+/** Setzt ein Textfeld am Kontakt über seinen fieldKey. Gibt false zurück, wenn das Feld nicht existiert. */
+export async function setContactField(contactId: string, fieldKey: string, value: string): Promise<boolean> {
+  const field = (await customFields()).get(fieldKey);
+  if (!field) return false;
+  await ghl(`/contacts/${encodeURIComponent(contactId)}`, { method: "PUT", body: JSON.stringify({ customFields: [{ id: field.id, field_value: value }] }) });
+  return true;
+}
+
+/** Schreibt einen Text in die Beschreibung eines Termins (erscheint, wo GHL die Beschreibung in Einladungen übernimmt). */
+export async function updateAppointmentDescription(appointmentId: string, description: string): Promise<void> {
+  await ghl(`/calendars/events/appointments/${encodeURIComponent(appointmentId)}`, { method: "PUT", body: JSON.stringify({ description }) });
 }
 
 export function contactUrl(contactId: string): string {
