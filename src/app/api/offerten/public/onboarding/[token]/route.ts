@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { getOnboardingByToken, setItemDone } from "@/lib/offerten/onboarding";
+import { getOnboardingByToken, setItemDone, withLinks } from "@/lib/offerten/onboarding";
+import { getSettings } from "@/lib/offerten/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,5 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ to
     asCustomer: true
   });
   if (!updated) return Response.json({ error: "not_allowed" }, { status: 403 });
-  return Response.json({ items: updated.items });
+  return Response.json({ items: withLinks(updated, await getSettings()).items });
 }

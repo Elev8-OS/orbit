@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatPhone, whatsappLink } from "@/lib/offerten/settings-shared";
-import { getOnboardingByToken } from "@/lib/offerten/onboarding";
+import { getOnboardingByToken, withLinks } from "@/lib/offerten/onboarding";
 import { publicTexts } from "@/lib/offerten/public-texts";
 import { DOC_LABELS } from "@/lib/offerten/quote";
 import { getSettings } from "@/lib/offerten/settings";
@@ -14,9 +14,10 @@ export const metadata: Metadata = { title: "Elev8 – Onboarding", robots: { ind
 /** Öffentlich (ohne Login): Onboarding-Checkliste des Kunden. Zugang ist der Token im Link. */
 export default async function OnboardingPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const onboarding = await getOnboardingByToken(token);
-  if (!onboarding) notFound();
+  const found = await getOnboardingByToken(token);
+  if (!found) notFound();
   const settings = await getSettings();
+  const onboarding = withLinks(found, settings);
   const tx = publicTexts(onboarding.language, onboarding.addressForm);
   const footer = [settings.issuer.company, ...settings.issuer.addressLines, settings.issuer.taxId].filter(Boolean).join(" · ");
   const assistantName = settings.assistant?.name || "Noah";

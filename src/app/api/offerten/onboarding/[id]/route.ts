@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireOffertenUser } from "@/lib/offerten/access";
-import { getOnboarding, setItemDone, setOnboardingStatus } from "@/lib/offerten/onboarding";
+import { getOnboarding, setItemDone, setOnboardingStatus, withLinks } from "@/lib/offerten/onboarding";
+import { getSettings } from "@/lib/offerten/settings";
 import { logEvent } from "@/lib/offerten/store";
 
 export const dynamic = "force-dynamic";
@@ -25,5 +26,5 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
   const updated = await setItemDone(onboarding, parsed.data.itemId, parsed.data.done, { name: access.user.name, asCustomer: false });
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
-  return Response.json({ onboarding: updated });
+  return Response.json({ onboarding: updated && withLinks(updated, await getSettings()) });
 }

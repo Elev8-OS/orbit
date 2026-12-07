@@ -9,6 +9,7 @@ export function OnboardingTeamActions({
   customerPath,
   status: initial,
   step,
+  legacy,
   labels
 }: {
   id: string;
@@ -16,7 +17,9 @@ export function OnboardingTeamActions({
   status: "open" | "live";
   /** Offener Schritt: Phase, ob er der letzte ist, ob die Checkliste schon an den Kunden ging; null bei älteren Onboardings */
   step: { phase: string; isLast: boolean; sent: boolean; first: boolean } | null;
-  labels: { advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  /** Onboarding aus der Zeit vor den drei Schritten */
+  legacy: boolean;
+  labels: { convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
@@ -40,6 +43,15 @@ export function OnboardingTeamActions({
       setInfo(labels.generated);
       window.location.reload();
     } else setError(true);
+  };
+
+  const convert = async () => {
+    setBusy(true);
+    setError(false);
+    const res = await fetch(`/api/offerten/onboarding/${id}/convert`, { method: "POST" }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) window.location.reload();
+    else setError(true);
   };
 
   const send = async () => {
@@ -88,6 +100,14 @@ export function OnboardingTeamActions({
         <button type="button" className="button-ghost" disabled={busy} onClick={() => setLive("open")}>
           <RotateCcw size={16} aria-hidden="true" /> {labels.reopen}
         </button>
+      )}
+      {legacy && (
+        <div style={{ flexBasis: "100%" }}>
+          <button type="button" className="button-yellow" disabled={busy} onClick={convert}>
+            <Sparkles size={16} aria-hidden="true" /> {labels.convert}
+          </button>
+          <p className="of-hint">{labels.convertHint}</p>
+        </div>
       )}
       {step && !step.isLast && !step.first && !sentFlag && (
         <button type="button" className="button-yellow" disabled={busy} onClick={send}>

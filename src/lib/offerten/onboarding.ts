@@ -284,3 +284,16 @@ export async function findOpenOnboardingByEmails(emails: string[]): Promise<Onbo
     ORDER BY created_at DESC LIMIT 1`;
   return rows.length ? toOnboarding(rows[0]) : null;
 }
+
+/**
+ * Terminlinks werden beim Anzeigen aus den aktuellen Einstellungen gesetzt, nicht beim Anlegen festgeschrieben:
+ * Wer den Link später einträgt oder ändert, ändert ihn damit auch in laufenden Onboardings.
+ */
+export function withLinks(o: Onboarding, settings: QuoteSettings): Onboarding {
+  const urls: Record<string, string | undefined> = {
+    kickoff: settings.onboarding?.bookingUrl,
+    "book-setup": settings.onboarding?.setupBookingUrl,
+    "book-golive": settings.onboarding?.goliveBookingUrl
+  };
+  return { ...o, items: o.items.map((i) => (urls[i.id]?.trim() ? { ...i, link: urls[i.id]!.trim() } : i)) };
+}

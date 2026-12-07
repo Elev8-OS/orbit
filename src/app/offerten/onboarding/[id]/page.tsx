@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { currentOffertenUser } from "@/lib/offerten/access";
-import { getOnboarding } from "@/lib/offerten/onboarding";
+import { getSettings } from "@/lib/offerten/settings";
+import { getOnboarding, withLinks } from "@/lib/offerten/onboarding";
 import { publicTexts } from "@/lib/offerten/public-texts";
 import { formatDate } from "@/lib/offerten/quote";
 import { getQuote } from "@/lib/offerten/store";
@@ -15,8 +16,9 @@ export const dynamic = "force-dynamic";
 export default async function OnboardingTeamPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await currentOffertenUser();
   if (!user) return null;
-  const onboarding = await getOnboarding((await params).id);
-  if (!onboarding) notFound();
+  const found = await getOnboarding((await params).id);
+  if (!found) notFound();
+  const onboarding = withLinks(found, await getSettings());
   const [quote, locale, t] = await Promise.all([getQuote(onboarding.quoteId), getLocale(), getTranslations("offerten.onboarding")]);
   const lang = locale === "en" ? "en" : "de";
   // Texte der Checkliste in der Orbit-Sprache; "Sie" heisst hier "Kunde"
@@ -54,12 +56,15 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
           id={onboarding.id}
           customerPath={`/onboarding/${onboarding.token}`}
           status={onboarding.status}
+          legacy={onboarding.steps.length === 0}
           step={(() => {
             const idx = onboarding.steps.findIndex((s) => s.status === "open");
             const open = idx >= 0 ? onboarding.steps[idx] : null;
             return open ? { phase: open.phase, isLast: idx === onboarding.steps.length - 1, sent: Boolean(open.sentAt), first: idx === 0 } : null;
           })()}
           labels={{
+            convert: t("convert"),
+            convertHint: t("convertHint"),
             advance: t("advance"),
             advanceLast: t("advanceLast"),
             advanceHint: t("advanceHint"),

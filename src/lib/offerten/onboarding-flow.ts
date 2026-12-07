@@ -7,6 +7,8 @@ import { onboardingUrl } from "./links";
 import {
   applies,
   getOnboarding,
+  knownFacts,
+  PHASES,
   saveChecklist,
   toItem,
   type Onboarding,
@@ -306,4 +308,35 @@ export async function latestCustomerTranscript(onboarding: Onboarding): Promise<
   const fresh = calls.find((c) => c.dateString && new Date(c.dateString).getTime() >= since);
   if (!fresh) return null;
   return getTranscript(fresh.id).catch(() => null);
+}
+
+/**
+ * Stellt ein Onboarding aus der Zeit vor den drei Schritten auf die verketteten Checklisten um: Start bleibt
+ * (mit dem Wissen aus dem Demo-Call), Einrichtung und Feinschliff entstehen nach den Calls. Nur möglich,
+ * solange in diesen späteren Phasen nichts erledigt ist, damit kein Fortschritt verloren geht.
+ */
+export async function convertToSteps(id: string, actor: string): Promise<{ ok: true; onboarding: Onboarding } | { ok: false; error: "not_found" | "already" | "has_progress" }> {
+  const onboarding = await getOnboarding(id);
+  if (!onboarding) return { ok: false, error: "not_found" };
+  if (onboarding.steps.length) return { ok: false, error: "already" };
+  if (onboarding.items.some((i) => i.phase !== "start" && i.done)) return { ok: false, error: "has_progress" };
+  const quote = await getQuote(onboarding.quoteId);
+  const start = onboarding.items.filter((i) => i.phase === "start");
+  const have = new Set(start.map((i) => i.id));
+  const facts = quote ? knownFacts(quote).filter((i) => !have.has(i.id)) : [];
+  const items = [...start.slice(0, 1), ...facts, ...start.slice(1)];
+  const now = new Date().toISOString();
+  const steps = PHASES.map((phase, n) => ({
+    phase,
+    status: n === 0 ? ("open" as const) : ("locked" as const),
+    protocol: null,
+    meetingId: null,
+    generatedAt: n === 0 ? now : null,
+    sentAt: n === 0 ? now : null,
+    completedAt: null
+  }));
+  const saved = await saveChecklist(onboarding.id, items, steps);
+  if (!saved) return { ok: false, error: "not_found" };
+  if (quote) await logEvent(quote.id, actor, "onboarding_converted", { items: items.length });
+  return { ok: true, onboarding: saved };
 }

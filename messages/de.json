@@ -314,6 +314,7 @@
         "onboarding_step": "Onboarding: Schritt „{completed}“ abgeschlossen, Checkliste „{generated}“ mit {items} Punkten erzeugt",
         "onboarding_sent": "Onboarding-Checkliste „{phase}“ an den Kunden gesendet",
         "onboarding_send_failed": "Onboarding-Checkliste konnte nicht gesendet werden",
+        "onboarding_converted": "Onboarding auf dynamische Checklisten umgestellt",
         "onboarding_live": "Onboarding abgeschlossen: live",
         "onboarding_reopened": "Onboarding wieder geöffnet"
       },
@@ -537,6 +538,8 @@
     },
     "onboarding": {
       "empty": "Noch keine angenommenen Offerten. Sobald ein Kunde online annimmt, erscheint sein Onboarding hier.",
+      "convert": "Auf dynamische Checklisten umstellen",
+      "convertHint": "Start bleibt mit dem Wissen aus dem Demo-Call und dem Terminlink. Einrichtung und Feinschliff entstehen nach den Calls. Nur möglich, solange dort nichts erledigt ist.",
       "advance": "Call abgeschlossen: nächste Checkliste erzeugen",
       "advanceLast": "Letzten Call abschliessen",
       "advanceHint": "Optional. Ohne Notizen nutzt Orbit den letzten Fireflies-Call mit dem Kunden. Aus Protokoll und Stand der Checkliste entsteht die nächste.",
