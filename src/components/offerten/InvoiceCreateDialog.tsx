@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { FileText, Plus, Trash2, X } from "lucide-react";
 
 type Pos = { text: string; amount: string; unitPrice: string };
-type Draft = { currency: string; country: string; swiss: boolean; reverse: boolean; positions: { text: string; amount: number; unitPrice: number }[] };
+type Draft = { currency: string; country: string; swiss: boolean; reverse: boolean; missingVatId: boolean; positions: { text: string; amount: number; unitPrice: number }[] };
 
 const num = (v: string) => Number(v.replace(",", "."));
 const money = (n: number, currency: string) => `${currency} ${n.toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -106,6 +106,7 @@ export function InvoiceCreateDialog({
                 {t("total")}: {money(total, currency)}
               </strong>
             </div>
+            {draft.reverse && draft.missingVatId && <p className="form-error">{t("vatIdMissing")}</p>}
             <p className="of-muted of-small">{draft.swiss ? t("vatSwiss") : draft.reverse ? t("vatReverse") : t("vatNone")}</p>
           </>
         )}

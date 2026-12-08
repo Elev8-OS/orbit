@@ -24,9 +24,9 @@ export const bexioRedirectUri = () => `${(process.env.AUTH_URL || "").replace(/\
 
 type Connection = { refresh_token: string; access_token: string | null; access_expires_at: Date | null; connected_by: string | null; refreshed_at: Date };
 
-export async function bexioConnection(): Promise<{ connectedBy: string | null; refreshedAt: Date } | null> {
-  const [row] = await sql<Connection[]>`SELECT refresh_token, access_token, access_expires_at, connected_by, refreshed_at FROM bexio_connection WHERE id = 1`.catch(() => []);
-  return row ? { connectedBy: row.connected_by, refreshedAt: row.refreshed_at } : null;
+export async function bexioConnection(): Promise<{ connectedBy: string | null; refreshedAt: Date; lastError: string | null } | null> {
+  const [row] = await sql<(Connection & { last_error: string | null })[]>`SELECT refresh_token, access_token, access_expires_at, connected_by, refreshed_at, last_error FROM bexio_connection WHERE id = 1`.catch(() => []);
+  return row ? { connectedBy: row.connected_by, refreshedAt: row.refreshed_at, lastError: row.last_error } : null;
 }
 
 /** Ist bexio verbunden (per Anmeldung oder, zum Testen, per Token)? */
@@ -115,7 +115,20 @@ export async function keepBexioAlive(): Promise<void> {
   if (!bexioOauthConfigured()) return;
   const c = await bexioConnection();
   if (!c || Date.now() - c.refreshedAt.getTime() < 6 * 86_400_000) return;
-  await accessToken(true);
+  try {
+    await accessToken(true);
+  } catch (err) {
+    // Einmal pro Störung eine Mail an den IT-Kontakt, damit es nicht erst bei der nächsten Rechnung auffällt
+    const to = process.env.ORBIT_SUPPORT_EMAIL;
+    if (to && !c.lastError) {
+      const { mailConfigured, sendMail } = await import("@/lib/mail/send");
+      if (mailConfigured()) {
+        const text = `Orbit kann sich nicht mehr bei bexio anmelden: ${err instanceof Error ? err.message : String(err)}\n\nBitte in Orbit unter Offerten, Einstellungen neu mit bexio verbinden. Bis dahin entstehen keine Rechnungen.`;
+        await sendMail({ to, subject: "Orbit: bexio-Verbindung unterbrochen", html: `<p>${text.replace(/\n/g, "<br>")}</p>`, text, tags: [{ name: "type", value: "bexio_down" }] });
+      }
+    }
+    throw err;
+  }
 }
 
 async function bexio<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {}): Promise<T> {

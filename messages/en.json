@@ -351,6 +351,7 @@
       }
     },
     "invoiceDialog": {
+      "vatIdMissing": "The customer VAT ID is missing for reverse charge. Without it an invoice without VAT is not valid. Please ask the customer before creating the invoice.",
       "title": "Create invoice",
       "loading": "Loading positions …",
       "hint": "Positions from the quote, net after discount. You can change text, quantity and price here or add positions, for example a discount (negative price) or extra costs.",

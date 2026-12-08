@@ -37,13 +37,13 @@ export function defaultPositions(quote: Quote): InvoicePosition[] {
     .filter((p) => p.amount > 0);
 }
 
-export async function invoiceDraft(onboardingId: string): Promise<{ ok: true; currency: string; country: string; swiss: boolean; reverse: boolean; positions: InvoicePosition[] } | { ok: false; error: string }> {
+export async function invoiceDraft(onboardingId: string): Promise<{ ok: true; currency: string; country: string; swiss: boolean; reverse: boolean; missingVatId: boolean; positions: InvoicePosition[] } | { ok: false; error: string }> {
   const o = await getOnboarding(onboardingId);
   if (!o) return { ok: false, error: "Onboarding nicht gefunden" };
   const quote = await getQuote(o.quoteId);
   if (!quote) return { ok: false, error: "Offerte nicht gefunden" };
   const country = (quote.acceptance?.country || quote.recipient.country || "").toUpperCase();
-  return { ok: true, currency: quote.currency, country, swiss: country === "CH", reverse: isReverseCharge(country, await getSettings()), positions: defaultPositions(quote) };
+  return { ok: true, currency: quote.currency, country, swiss: country === "CH", reverse: isReverseCharge(country, await getSettings()), missingVatId: !(quote.acceptance?.vatId || quote.recipient.vatId), positions: defaultPositions(quote) };
 }
 
 export type InvoiceResult = { ok: true; number: string; url: string } | { ok: false; error: string };

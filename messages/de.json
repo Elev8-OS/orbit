@@ -351,6 +351,7 @@
       }
     },
     "invoiceDialog": {
+      "vatIdMissing": "Für Reverse Charge fehlt die USt-IdNr. des Kunden. Ohne sie ist eine Rechnung ohne MwSt nicht zulässig. Bitte beim Kunden nachfragen, bevor du die Rechnung erstellst.",
       "title": "Rechnung erstellen",
       "loading": "Positionen werden geladen …",
       "hint": "Positionen aus der Offerte, netto nach Rabatt. Hier kannst du Text, Menge und Preis anpassen oder Positionen ergänzen, zum Beispiel für Rabatt (negativer Preis) oder Zusatzkosten.",
