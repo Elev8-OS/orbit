@@ -23,7 +23,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <p style={{ margin: "0 0 16px", fontSize: 14 }}>
           <strong>bexio:</strong>{" "}
           {conn ? `verbunden von ${conn.connectedBy ?? "–"}, zuletzt erneuert am ${conn.refreshedAt.toLocaleDateString("de-CH")}. ` : "nicht verbunden. "}
-          <a href="/api/offerten/bexio/connect">{conn ? "Neu verbinden" : "Jetzt verbinden"}</a>
+          <a href="/api/offerten/bexio/connect" target="_top">{conn ? "Neu verbinden" : "Jetzt verbinden"}</a>
           {result && RESULT[result] ? ` · ${RESULT[result]}` : ""}
         </p>
       )}
