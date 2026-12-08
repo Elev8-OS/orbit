@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireOffertenUser } from "@/lib/offerten/access";
-import { ghlConfigured, updateOpportunityStatus } from "@/lib/offerten/ghl";
+import { ghlConfigured, moveOpportunityToStage, STAGE, updateOpportunityStatus } from "@/lib/offerten/ghl";
 import { getQuote, logEvent, setTracking } from "@/lib/offerten/store";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (parsed.data.outcome && parsed.data.outcome !== before.outcome && quote.ghlOpportunityId && ghlConfigured()) {
     try {
       await updateOpportunityStatus(quote.ghlOpportunityId, parsed.data.outcome);
+      // Verloren: auch in die Stufe "Closed Lost", damit das Nurturing in GHL startet
+      if (parsed.data.outcome === "lost" && quote.ghlContactId) await moveOpportunityToStage(quote.ghlOpportunityId, quote.ghlContactId, STAGE.lost(), true).catch((e) => console.error("Closed Lost:", e));
       ghl = { ok: true };
     } catch (err) {
       ghl = { ok: false, error: err instanceof Error ? err.message : String(err) };

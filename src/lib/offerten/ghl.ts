@@ -550,3 +550,25 @@ export async function calendarNames(): Promise<Map<string, string>> {
   calendarCache = { at: Date.now(), byId };
   return byId;
 }
+
+/** Stufennamen der Pipeline, überschreibbar per Variable */
+export const STAGE = {
+  demoCompleted: () => process.env.GHL_STAGE_DEMO_COMPLETED || "Demo Completed",
+  noShow: () => process.env.GHL_STAGE_NOSHOW || "Demo No-Show",
+  lost: () => process.env.GHL_STAGE_LOST || "Closed Lost"
+};
+
+/**
+ * Führt die offene Opportunity des Kontakts in eine Stufe (nie rückwärts), damit die Workflows in GHL (Nurturing) richtig auslösen.
+ * Wirft nie: Wer die Stufe nicht findet oder keine Opportunity hat, bekommt ok=false mit Grund.
+ */
+export async function moveContactOpportunity(contactId: string, stageName: string): Promise<{ ok: boolean; note: string }> {
+  try {
+    const opp = pickOpportunity(await opportunitiesForContact(contactId));
+    if (!opp) return { ok: false, note: "keine Opportunity" };
+    if (opp.status !== "open") return { ok: true, note: `Opportunity ist ${opp.status}, nicht verschoben` };
+    return await moveOpportunityToStage(opp.id, contactId, stageName, true);
+  } catch (err) {
+    return { ok: false, note: err instanceof Error ? err.message : String(err) };
+  }
+}

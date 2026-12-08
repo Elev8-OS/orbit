@@ -426,6 +426,11 @@ export async function processMeeting(meetingId: string): Promise<void> {
       actor: "Fireflies"
     });
     const quote = await ensureGhlForQuote(draft, "Orbit");
+    // Ein Call mit Offertwunsch hat stattgefunden: Opportunity auf "Demo Completed" (nie rückwärts)
+    if (quote.ghlContactId && ghl.ghlConfigured()) {
+      const moved = await ghl.moveContactOpportunity(quote.ghlContactId, ghl.STAGE.demoCompleted());
+      if (!moved.ok) console.error("Opportunity-Stufe nach Demo-Call:", moved.note);
+    }
     // Angaben aus dem Call sind genauer als die aus dem Lead-Formular: sie überschreiben die GHL-Felder
     if (quote.ghlContactId) {
       const filled = await ghl

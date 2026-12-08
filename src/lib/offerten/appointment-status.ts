@@ -10,7 +10,7 @@ import * as ghl from "./ghl";
  *  - Echtes Gespräch mit dem Lead ohne No-Show-Hinweis: showed
  *  - Alles andere: nichts raten, Tag "[ai] - status check needed" und Meldung an den zuständigen User
  * Nur für Termine in den Demo-Kalendern (GHL_DEMO_CALENDAR_IDS) und nur mit GHL_APPOINTMENT_STATUS=true.
- * Pipeline-Stufen fasst Orbit nie an: der Status löst den Stufenwechsel in GHL aus.
+ * Zusätzlich führt Orbit die Stufe der Opportunity mit (Demo Completed / Demo No-Show, nie rückwärts).
  */
 
 export const REVIEW_TAG = "[ai] - status check needed";
@@ -78,6 +78,9 @@ export async function applyAppointmentStatus(transcript: Transcript): Promise<St
     return { handled: false, outcome, note: "Status unklar, Prüfung angefordert" };
   }
   await ghl.setAppointmentStatus(appt.id, outcome);
+  // Stufe der Opportunity mitführen, damit die GHL-Workflows (z.B. Nurturing nach No-Show) auslösen
+  const moved = await ghl.moveContactOpportunity(contact.id, outcome === "noshow" ? ghl.STAGE.noShow() : ghl.STAGE.demoCompleted());
+  if (!moved.ok) console.error("Opportunity-Stufe nach Terminstatus:", moved.note);
   const reason =
     outcome === "noshow" ? "im Call wurde „No-Show“ festgehalten, kein Gespräch mit dem Lead" : "Gespräch mit dem Lead laut Aufnahme";
   await ghl.addNote(contact.id, `Status set by AI: ${outcome}. Reason: ${reason}. Appointment ${when}.`).catch(() => {});
