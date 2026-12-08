@@ -6,6 +6,7 @@ import { getOnboarding, withLinks } from "@/lib/offerten/onboarding";
 import { publicTexts } from "@/lib/offerten/public-texts";
 import { formatDate } from "@/lib/offerten/quote";
 import { getQuote } from "@/lib/offerten/store";
+import { mailProvider } from "@/lib/offerten/mailer";
 import { bexioConfigured } from "@/lib/offerten/bexio";
 import { onboardingFee } from "@/lib/offerten/onboarding-invoice";
 import { OnboardingTeamActions } from "@/components/offerten/OnboardingTeamActions";
@@ -55,6 +56,8 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
           )}
         </div>
         <OnboardingTeamActions
+          user={{ email: user.email }}
+          provider={mailProvider()}
           id={onboarding.id}
           customerPath={`/onboarding/${onboarding.token}`}
           status={onboarding.status}
@@ -96,7 +99,6 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             invoiceReset: t("invoiceReset"),
             invoiceResetConfirm: t("invoiceResetConfirm"),
             invoiceSend: t("invoiceSend"),
-            invoiceSendConfirm: t("invoiceSendConfirm"),
             invoiceSentTo: t("invoiceSentTo"),
             sent: t("sent"),
             generated: t("generated"),

@@ -351,6 +351,11 @@
       }
     },
     "sendDialog": {
+      "bcc": "Blindkopie an",
+      "invoiceTitle": "Rechnung {number} senden",
+      "invoiceSuccess": "Rechnung versendet",
+      "invoiceSuccessHint": "Die Rechnung ging an {to}. In bexio ist sie als versendet markiert und am GHL-Kontakt steht eine Notiz.",
+      "invoiceAttachment": "Anhang: Rechnung als PDF. Der Download-Link bleibt in der Mail.",
       "title": "Offerte senden",
       "to": "An",
       "cc": "Kopie an",
@@ -372,6 +377,7 @@
       "close": "Schliessen",
       "successTitle": "Offerte versendet",
       "errors": {
+        "invalidInvoice": "Bitte gültige E-Mail-Adressen, Betreff und Nachricht angeben.",
         "invalid": "Bitte gültige E-Mail-Adressen, Betreff und Nachricht angeben und mindestens ein Format wählen.",
         "already_sent": "Diese Offerte wurde bereits versendet.",
         "mail_not_configured": "Der Mailversand ist noch nicht eingerichtet.",
@@ -546,7 +552,7 @@
       "advance": "Call abgeschlossen: nächste Checkliste erzeugen",
       "sendFinal": "Protokoll an Kunden senden",
       "invoiceCreate": "Rechnung in bexio erstellen",
-      "invoiceOpen": "Rechnung in bexio",
+      "invoiceOpen": "Rechnung (PDF)",
       "invoicePaid": "bezahlt am {date}",
       "invoicePartial": "teilweise bezahlt",
       "invoiceCanceled": "in bexio storniert",
@@ -554,7 +560,6 @@
       "invoiceReset": "Rechnung zurücksetzen",
       "invoiceResetConfirm": "Der Entwurf wird in bexio gelöscht und kann neu erstellt werden. Fortfahren?",
       "invoiceSend": "Rechnung senden",
-      "invoiceSendConfirm": "Rechnung per Mail an {to} senden (PDF im Anhang) und in bexio als versendet markieren?",
       "invoiceSentTo": "Rechnung versendet an {to}",
       "advanceLast": "Letzten Call abschliessen",
       "advanceHint": "Optional. Ohne Notizen nutzt Orbit den letzten Fireflies-Call mit dem Kunden. Aus Protokoll und Stand der Checkliste entsteht die nächste.",

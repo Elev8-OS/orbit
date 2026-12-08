@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { InvoiceSendDialog } from "./InvoiceSendDialog";
 import { Copy, ExternalLink, FileText, Mail, Rocket, RotateCcw, Send, Sparkles } from "lucide-react";
 
 /** Aktionen des Teams auf der Onboarding-Seite: Link für den Kunden kopieren, live markieren, wieder öffnen. */
@@ -11,6 +12,8 @@ export function OnboardingTeamActions({
   step,
   legacy,
   invoice,
+  user,
+  provider,
   labels
 }: {
   id: string;
@@ -22,7 +25,9 @@ export function OnboardingTeamActions({
   legacy: boolean;
   /** bexio-Rechnung über die Onboarding Fee: ob möglich, und was schon besteht */
   invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null; sentTo: string | null; recipient: string; paidLabel: string | null };
-  labels: { invoiceCreate: string; invoiceOpen: string; invoiceReset: string; invoiceResetConfirm: string; invoiceSend: string; invoiceSendConfirm: string; invoiceSentTo: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  user: { email: string };
+  provider: "graph" | "resend" | null;
+  labels: { invoiceCreate: string; invoiceOpen: string; invoiceReset: string; invoiceResetConfirm: string; invoiceSend: string; invoiceSentTo: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
@@ -71,16 +76,7 @@ export function OnboardingTeamActions({
     else setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
   };
 
-  const sendInvoice = async () => {
-    if (!window.confirm(labels.invoiceSendConfirm.replace("{to}", bill.recipient))) return;
-    setBusy(true);
-    const res = await fetch(`/api/offerten/onboarding/${id}/invoice/send`, { method: "POST" }).catch(() => null);
-    setBusy(false);
-    if (res?.ok) {
-      const data = (await res.json()) as { to: string };
-      setBill({ ...bill, error: null, sentTo: data.to, paidLabel: null });
-    } else setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
-  };
+  const [sendOpen, setSendOpen] = useState(false);
 
   const convert = async () => {
     setBusy(true);
@@ -139,7 +135,7 @@ export function OnboardingTeamActions({
         </button>
       )}
       {bill.url ? (
-        <a className="button-secondary" href={bill.url} target="_blank" rel="noreferrer">
+        <a className="button-secondary" href={`/api/offerten/onboarding/${id}/invoice/pdf`} target="_blank" rel="noreferrer">
           <ExternalLink size={16} aria-hidden="true" /> {labels.invoiceOpen} {bill.number}
         </a>
       ) : (
@@ -151,7 +147,7 @@ export function OnboardingTeamActions({
       )}
       {bill.url && !bill.sentTo && (
         <>
-          <button type="button" className="button-secondary" disabled={busy} onClick={sendInvoice}>
+          <button type="button" className="button-secondary" disabled={busy} onClick={() => setSendOpen(true)}>
             <Send size={16} aria-hidden="true" /> {labels.invoiceSend}
           </button>
           <button type="button" className="button-ghost" disabled={busy} onClick={resetInvoice}>
@@ -194,6 +190,18 @@ export function OnboardingTeamActions({
       )}
       {info && <p className="of-muted of-small">{info}</p>}
       {error && <p className="form-error">{labels.failed}</p>}
+      <InvoiceSendDialog
+        open={sendOpen}
+        onClose={() => setSendOpen(false)}
+        onboardingId={id}
+        number={bill.number ?? ""}
+        user={user}
+        provider={provider}
+        onSent={(to) => {
+          setSendOpen(false);
+          setBill({ ...bill, error: null, sentTo: to, paidLabel: null });
+        }}
+      />
     </div>
   );
 }

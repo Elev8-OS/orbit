@@ -18,6 +18,7 @@ export type OutgoingMail = {
   senderName: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   attachments: Attachment[];
@@ -87,6 +88,7 @@ export async function sendQuoteMail(mail: OutgoingMail): Promise<SendResult> {
             body: { contentType: "HTML", content: textToHtml(mail.text) },
             toRecipients: mail.to.map((address) => ({ emailAddress: { address } })),
             ccRecipients: mail.cc.map((address) => ({ emailAddress: { address } })),
+            bccRecipients: (mail.bcc ?? []).map((address) => ({ emailAddress: { address } })),
             attachments: mail.attachments.map((a) => ({
               "@odata.type": "#microsoft.graph.fileAttachment",
               name: a.filename,
@@ -112,6 +114,7 @@ export async function sendQuoteMail(mail: OutgoingMail): Promise<SendResult> {
       from: `${mail.senderName.replace(/[<>"]/g, "")} via Elev8 <${bare}>`,
       to: mail.to,
       cc: mail.cc.length ? mail.cc : undefined,
+      bcc: mail.bcc?.length ? mail.bcc : undefined,
       replyTo: mail.senderEmail,
       subject: mail.subject,
       text: mail.text,

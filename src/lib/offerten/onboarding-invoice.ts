@@ -119,18 +119,53 @@ export async function resetOnboardingInvoice(onboardingId: string, actor: string
   return { ok: true };
 }
 
+type MailDefaults = { to: string; subject: string; text: string; lang: "de" | "en" };
+
+/** Vorschlag für die Rechnungsmail: Empfänger, Betreff und Text in der Sprache des Landes. */
+function mailDefaults(o: Onboarding, quote: Quote, userName: string): MailDefaults {
+  const country = (quote.acceptance?.country || quote.recipient.country || "").toUpperCase();
+  const lang = invoiceLang(country);
+  const name = (quote.acceptance?.name || quote.recipient.name || o.contactName).trim();
+  const first = name.split(/\s+/)[0] || name;
+  const link = invoicePdfUrl(o.token);
+  const nr = o.invoice?.number ?? "";
+  const du = lang === "de" && o.addressForm === "du";
+  const text =
+    lang === "en"
+      ? `Hello ${first},\n\nplease find attached invoice ${nr} for your Elev8 Suite onboarding. You can also download it here:\n${link}\n\nIf you have any questions, just reply to this email.\n\nBest regards\n${userName}`
+      : du
+        ? `Hallo ${first}\n\nanbei findest du die Rechnung ${nr} für dein Onboarding von Elev8 Suite als PDF. Du kannst sie auch hier herunterladen:\n${link}\n\nBei Fragen antworte einfach auf diese Mail.\n\nFreundliche Grüsse\n${userName}`
+        : `Guten Tag ${name}\n\nanbei erhalten Sie die Rechnung ${nr} für Ihr Onboarding von Elev8 Suite als PDF. Sie können sie auch hier herunterladen:\n${link}\n\nBei Fragen antworten Sie einfach auf diese Mail.\n\nFreundliche Grüsse\n${userName}`;
+  return {
+    to: (quote.acceptance?.email || o.contactEmail || "").trim().toLowerCase(),
+    subject: lang === "en" ? `Invoice ${nr} – Elev8 Suite onboarding` : `Rechnung ${nr} – Onboarding Elev8 Suite`,
+    text,
+    lang
+  };
+}
+
+export async function invoiceMailPreview(onboardingId: string, userName: string): Promise<{ ok: true; to: string; subject: string; body: string } | { ok: false; error: string }> {
+  const o = await getOnboarding(onboardingId);
+  if (!o?.invoice) return { ok: false, error: "Es gibt noch keine Rechnung" };
+  const quote = await getQuote(o.quoteId);
+  if (!quote) return { ok: false, error: "Offerte nicht gefunden" };
+  const d = mailDefaults(o, quote, userName);
+  return { ok: true, to: d.to, subject: d.subject, body: d.text };
+}
+
+export type InvoiceMailInput = { to: string[]; cc: string[]; bcc: string[]; subject: string; body: string };
+
 /**
  * Rechnung an den Kunden senden: in bexio freigeben, PDF holen, Mail aus dem Postfach der Person mit PDF im Anhang und Download-Link,
  * danach in bexio als versendet markieren. Scheitert die Mail, geht die Rechnung zurück in den Entwurf.
  */
-export async function sendOnboardingInvoice(onboardingId: string, user: { name: string; email: string }): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
+export async function sendOnboardingInvoice(onboardingId: string, user: { name: string; email: string }, input: InvoiceMailInput): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
   const o = await getOnboarding(onboardingId);
   if (!o?.invoice) return { ok: false, error: "Es gibt noch keine Rechnung" };
   if (o.invoice.sentAt) return { ok: false, error: "Die Rechnung wurde schon versendet" };
   const quote = await getQuote(o.quoteId);
   if (!quote) return { ok: false, error: "Offerte nicht gefunden" };
-  const to = (quote.acceptance?.email || o.contactEmail || "").trim().toLowerCase();
-  if (!to) return { ok: false, error: "Keine E-Mail-Adresse des Kunden" };
+  const to = input.to.join(", ");
   const claimed = await sql`UPDATE onboardings SET bexio_sent_at = now(), bexio_sent_to = ${to} WHERE id = ${o.id} AND bexio_sent_at IS NULL RETURNING id`;
   if (!claimed.length) return { ok: false, error: "Die Rechnung wird gerade versendet" };
   const id = o.invoice.id;
@@ -143,30 +178,22 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
       issued = true;
     }
     const pdf = await bexio.invoicePdf(id);
-    const country = (quote.acceptance?.country || quote.recipient.country || "").toUpperCase();
-    const lang = invoiceLang(country);
-    const name = (quote.acceptance?.name || quote.recipient.name || o.contactName).trim();
-    const first = name.split(/\s+/)[0] || name;
     const link = invoicePdfUrl(o.token);
-    const du = lang === "de" && o.addressForm === "du";
-    const text =
-      lang === "en"
-        ? `Hello ${first},\n\nplease find attached invoice ${o.invoice.number} for your Elev8 Suite onboarding. You can also download it here:\n${link}\n\nIf you have any questions, just reply to this email.\n\nBest regards\n${user.name}`
-        : du
-          ? `Hallo ${first}\n\nanbei findest du die Rechnung ${o.invoice.number} für dein Onboarding von Elev8 Suite als PDF. Du kannst sie auch hier herunterladen:\n${link}\n\nBei Fragen antworte einfach auf diese Mail.\n\nFreundliche Grüsse\n${user.name}`
-          : `Guten Tag ${name}\n\nanbei erhalten Sie die Rechnung ${o.invoice.number} für Ihr Onboarding von Elev8 Suite als PDF. Sie können sie auch hier herunterladen:\n${link}\n\nBei Fragen antworten Sie einfach auf diese Mail.\n\nFreundliche Grüsse\n${user.name}`;
+    // Der Download-Link bleibt immer in der Mail, auch wenn der Text angepasst wurde
+    const text = input.body.includes(link) ? input.body : `${input.body.trimEnd()}\n\n${link}`;
     const sent = await sendQuoteMail({
       senderEmail: user.email,
       senderName: user.name,
-      to: [to],
-      cc: [],
-      subject: lang === "en" ? `Invoice ${o.invoice.number} – Elev8 Suite onboarding` : `Rechnung ${o.invoice.number} – Onboarding Elev8 Suite`,
+      to: input.to,
+      cc: input.cc,
+      bcc: input.bcc,
+      subject: input.subject,
       text,
       attachments: [{ filename: pdf.filename, contentType: "application/pdf", data: pdf.data }]
     });
     if (!sent.ok) throw new Error(sent.error === "mail_not_configured" ? "Mailversand ist nicht eingerichtet" : `Mail: ${sent.error}`);
     await bexio.markAsSent(id).catch((e) => console.error("bexio mark_as_sent:", e));
-    await logEvent(quote.id, user.name, "bexio_invoice_sent", { number: o.invoice.number, to });
+    await logEvent(quote.id, user.name, "bexio_invoice_sent", { number: o.invoice.number, to: input.to, cc: input.cc, bcc: input.bcc.length });
     if (o.ghlContactId && ghl.ghlConfigured()) await ghl.addNote(o.ghlContactId, `Rechnung ${o.invoice.number} per Mail an ${to} versendet (${user.name})`).catch(() => {});
     return { ok: true, to };
   } catch (err) {

@@ -351,6 +351,11 @@
       }
     },
     "sendDialog": {
+      "bcc": "Bcc",
+      "invoiceTitle": "Send invoice {number}",
+      "invoiceSuccess": "Invoice sent",
+      "invoiceSuccessHint": "The invoice went to {to}. It is marked as sent in bexio and a note was added to the GHL contact.",
+      "invoiceAttachment": "Attachment: the invoice as PDF. The download link stays in the mail.",
       "title": "Send offer",
       "to": "To",
       "cc": "Cc",
@@ -372,6 +377,7 @@
       "close": "Close",
       "successTitle": "Offer sent",
       "errors": {
+        "invalidInvoice": "Please enter valid email addresses, a subject and a message.",
         "invalid": "Enter valid email addresses, a subject and a message, and pick at least one format.",
         "already_sent": "This offer has already been sent.",
         "mail_not_configured": "Email sending isn't set up yet.",
@@ -546,7 +552,7 @@
       "advance": "Call done: create the next checklist",
       "sendFinal": "Send minutes to customer",
       "invoiceCreate": "Create invoice in bexio",
-      "invoiceOpen": "Invoice in bexio",
+      "invoiceOpen": "Invoice (PDF)",
       "invoicePaid": "paid on {date}",
       "invoicePartial": "partially paid",
       "invoiceCanceled": "cancelled in bexio",
@@ -554,7 +560,6 @@
       "invoiceReset": "Reset invoice",
       "invoiceResetConfirm": "The draft will be deleted in bexio and can be created again. Continue?",
       "invoiceSend": "Send invoice",
-      "invoiceSendConfirm": "Send the invoice by email to {to} (PDF attached) and mark it as sent in bexio?",
       "invoiceSentTo": "Invoice sent to {to}",
       "advanceLast": "Close the last call",
       "advanceHint": "Optional. Without notes Orbit uses the latest Fireflies call with the customer. The next checklist is built from the protocol and the current status.",
