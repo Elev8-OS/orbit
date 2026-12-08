@@ -317,6 +317,30 @@ export async function setContactField(contactId: string, fieldKey: string, value
   return true;
 }
 
+/**
+ * Füllt Textfelder am Kontakt, aber nur dort, wo noch nichts steht: Werte aus Formularen, Bots oder
+ * von Hand werden nie überschrieben. Felder, die es nicht gibt oder die keine Textfelder sind, werden übersprungen.
+ * Gibt die Keys zurück, die gesetzt wurden.
+ */
+export async function fillEmptyContactFields(contactId: string, values: Record<string, string | null | undefined>): Promise<string[]> {
+  const contact = await getContact(contactId);
+  if (!contact) return [];
+  const fields = await customFields();
+  const updates: { id: string; field_value: string }[] = [];
+  const set: string[] = [];
+  for (const [key, raw] of Object.entries(values)) {
+    const value = raw?.trim();
+    const field = fields.get(key);
+    if (!value || !field || !["TEXT", "LARGE_TEXT"].includes(field.dataType)) continue;
+    const current = contact.custom[field.id];
+    if (current != null && String(Array.isArray(current) ? current.join("") : current).trim() !== "") continue;
+    updates.push({ id: field.id, field_value: value });
+    set.push(key);
+  }
+  if (updates.length) await ghl(`/contacts/${encodeURIComponent(contactId)}`, { method: "PUT", body: JSON.stringify({ customFields: updates }) });
+  return set;
+}
+
 /** Schreibt einen Text in die Beschreibung eines Termins (erscheint, wo GHL die Beschreibung in Einladungen übernimmt). */
 export async function updateAppointmentDescription(appointmentId: string, description: string): Promise<void> {
   await ghl(`/calendars/events/appointments/${encodeURIComponent(appointmentId)}`, {

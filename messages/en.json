@@ -315,6 +315,7 @@
         "onboarding_sent": "Onboarding checklist \"{phase}\" sent to the customer",
         "onboarding_send_failed": "Onboarding checklist could not be sent",
         "onboarding_converted": "Onboarding switched to dynamic checklists",
+        "ghl_fields_filled": "GHL fields filled from the call",
         "onboarding_live": "Onboarding completed: live",
         "onboarding_reopened": "Onboarding reopened"
       },

@@ -418,6 +418,21 @@ export async function processMeeting(meetingId: string): Promise<void> {
       actor: "Fireflies"
     });
     const quote = await ensureGhlForQuote(draft, "Orbit");
+    // Was wir aus dem Call wissen, in leere GHL-Felder übernehmen (nichts überschreiben)
+    if (quote.ghlContactId) {
+      const filled = await ghl
+        .fillEmptyContactFields(quote.ghlContactId, {
+          "contact.lead_einheiten": analysis.units ? String(analysis.units) : null,
+          "contact.lead_aktuelle_tools": analysis.currentSystem,
+          "contact.lead_region": analysis.country,
+          "contact.lead_zeitrahmen": analysis.startDate
+        })
+        .catch((err) => {
+          console.error("Offerten: GHL-Felder nicht befüllt:", err);
+          return [] as string[];
+        });
+      if (filled.length) await logEvent(quote.id, "Orbit", "ghl_fields_filled", { fields: filled });
+    }
     await finishMeeting(meetingId, { ...base, status: "quote_created", reason: analysis.evidence, analysis, quoteId: quote.id });
     await notifyOwner(quote, analysis, Boolean(quote.ghlContactId));
   } catch (err) {
