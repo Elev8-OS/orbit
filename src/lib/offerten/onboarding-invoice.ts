@@ -7,6 +7,7 @@ import { getSettings } from "./settings";
 import { isReverseCharge } from "./settings-shared";
 import { DOC_LABELS } from "./quote";
 import { sendQuoteMail } from "./mailer";
+import { reportProblem } from "@/lib/platform/alerts";
 
 /** Onboarding-Position(en) der Offerte: Betrag netto und Text. */
 export function onboardingFee(quote: Quote): { net: number; text: string } | null {
@@ -112,6 +113,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string, 
     console.error(`bexio-Rechnung ${onboarding.id}:`, err);
     await sql`UPDATE onboardings SET bexio_error = ${message} WHERE id = ${onboarding.id}`.catch(() => {});
     await logEvent(quote.id, actor, "bexio_invoice_failed", { error: message }).catch(() => {});
+    await reportProblem("bexio", `Rechnung für ${onboarding.company || onboarding.contactName} konnte nicht erstellt werden`, { detail: message, key: `invoice-${onboarding.id}`, path: `/offerten/onboarding/${onboarding.id}` });
     return { ok: false, error: message };
   }
 }
@@ -206,7 +208,7 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
     if (status === null) throw new Error("Die Rechnung gibt es in bexio nicht mehr. Bitte zurücksetzen und neu erstellen.");
     if (bexio.isDraft(status)) {
       // Rechnungsdatum und Fälligkeit zählen ab dem Versand. Gelingt das nicht, bleibt das Datum vom Erstellen.
-      await bexio.setInvoiceDates(id, DUE_DAYS).catch((e) => console.error("bexio Datum beim Versand:", e));
+      await bexio.setInvoiceDates(id, DUE_DAYS).catch((e) => reportProblem("bexio", `Datum und Fälligkeit von ${o.invoice?.number ?? ""} nicht gesetzt (Rechnung wurde trotzdem versendet)`, { level: "warning", detail: e instanceof Error ? e.message : String(e), key: "set-dates" }));
       await bexio.issueInvoice(id);
       issued = true;
     }
@@ -225,7 +227,7 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
       attachments: [{ filename: pdf.filename, contentType: "application/pdf", data: pdf.data }]
     });
     if (!sent.ok) throw new Error(sent.error === "mail_not_configured" ? "Mailversand ist nicht eingerichtet" : `Mail: ${sent.error}`);
-    await bexio.markAsSent(id).catch((e) => console.error("bexio mark_as_sent:", e));
+    await bexio.markAsSent(id).catch((e) => reportProblem("bexio", `Rechnung ${o.invoice?.number ?? ""} ist versendet, aber in bexio nicht als versendet markiert`, { level: "warning", detail: e instanceof Error ? e.message : String(e), key: "mark-sent", path: `/offerten/onboarding/${o.id}` }));
     await logEvent(quote.id, user.name, "bexio_invoice_sent", { number: o.invoice.number, to: input.to, cc: input.cc, bcc: input.bcc.length });
     if (o.ghlContactId && ghl.ghlConfigured()) await ghl.addNote(o.ghlContactId, `Rechnung ${o.invoice.number} per Mail an ${to} versendet (${user.name})`).catch(() => {});
     return { ok: true, to };
@@ -234,6 +236,7 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
     await sql`UPDATE onboardings SET bexio_sent_at = NULL, bexio_sent_to = NULL WHERE id = ${o.id}`.catch(() => {});
     const message = err instanceof Error ? err.message.slice(0, 300) : String(err);
     await logEvent(quote.id, user.name, "bexio_invoice_send_failed", { error: message }).catch(() => {});
+    await reportProblem("bexio", `Rechnung ${o.invoice?.number ?? ""} konnte nicht versendet werden`, { detail: message, key: `send-${o.id}`, path: `/offerten/onboarding/${o.id}` });
     return { ok: false, error: message };
   }
 }
@@ -257,7 +260,7 @@ export async function checkInvoicePayments(): Promise<void> {
         if (r.ghl_contact_id && ghl.ghlConfigured()) await ghl.addNote(r.ghl_contact_id, `Rechnung ${r.bexio_invoice_nr} ist in bexio bezahlt`).catch(() => {});
       }
     } catch (err) {
-      console.error(`bexio Zahlstand ${r.bexio_invoice_nr}:`, err);
+      await reportProblem("bexio", `Zahlstand von ${r.bexio_invoice_nr} nicht abrufbar`, { detail: err instanceof Error ? err.message : String(err), key: "payment-check" });
     }
   }
 }

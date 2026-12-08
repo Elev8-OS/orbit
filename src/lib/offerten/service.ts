@@ -5,6 +5,7 @@ import { buildDocument, type QuoteDocument } from "./document";
 import { getTranscript, internalDomains, isInternalEmail, type Transcript } from "./fireflies";
 import * as ghl from "./ghl";
 import { acceptUrl } from "./links";
+import { reportProblem } from "@/lib/platform/alerts";
 import { judgeOnboardingCall, reportOnboardingCall } from "./onboarding-noshow";
 import { applyAppointmentStatus } from "./appointment-status";
 import { advanceOnboarding } from "./onboarding-flow";
@@ -429,7 +430,7 @@ export async function processMeeting(meetingId: string): Promise<void> {
     // Ein Call mit Offertwunsch hat stattgefunden: Opportunity auf "Demo Completed" (nie rückwärts)
     if (quote.ghlContactId && ghl.ghlConfigured()) {
       const moved = await ghl.moveContactOpportunity(quote.ghlContactId, ghl.STAGE.demoCompleted());
-      if (!moved.ok) console.error("Opportunity-Stufe nach Demo-Call:", moved.note);
+      if (!moved.ok) await reportProblem("GHL", "Opportunity nach Demo-Call nicht auf «Demo Completed» gesetzt", { level: "warning", detail: moved.note, key: "stage-demo-completed" });
     }
     // Angaben aus dem Call sind genauer als die aus dem Lead-Formular: sie überschreiben die GHL-Felder
     if (quote.ghlContactId) {
@@ -454,6 +455,7 @@ export async function processMeeting(meetingId: string): Promise<void> {
     await notifyOwner(quote, analysis, Boolean(quote.ghlContactId));
   } catch (err) {
     console.error(`Offerten: Call ${meetingId} nicht verarbeitet:`, err);
+    await reportProblem("Offerten", `Call ${meetingId} (Fireflies) nicht verarbeitet`, { detail: err instanceof Error ? err.message : String(err), key: "process-meeting" });
     await finishMeeting(meetingId, { status: "error", reason: err instanceof Error ? err.message.slice(0, 500) : "Unbekannter Fehler" }).catch(
       () => {}
     );
@@ -654,5 +656,7 @@ export async function syncToGhl(
 
   await saveGhlSync(quote.id, result);
   await logEvent(quote.id, senderName, "ghl_sync", result);
+  const failed = [result.file, result.note, result.opportunity].some((r) => r && r.ok === false);
+  if (failed) await reportProblem("GHL", `Ablage der Offerte ${quote.number} in GHL unvollständig`, { level: "warning", detail: result, key: "ghl-sync", path: `/offerten/${quote.id}` });
   return result;
 }

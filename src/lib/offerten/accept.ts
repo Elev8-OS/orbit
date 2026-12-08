@@ -1,3 +1,4 @@
+import { reportProblem } from "@/lib/platform/alerts";
 import { renderEmail } from "@/lib/mail/layout";
 import { sendMail } from "@/lib/mail/send";
 import * as ghl from "./ghl";
@@ -53,6 +54,8 @@ export async function acceptQuote(
   const results = await Promise.allSettled([syncAcceptanceToGhl(quote, onboarding), notifyOwner(quote, onboarding), confirmToCustomer(quote, onboarding)]);
   const [ghlResult, ownerMail, customerMail] = results.map((r) => (r.status === "fulfilled" ? r.value : { ok: false, error: String(r.reason) }));
   await logEvent(quote.id, "Orbit", "accept_followups", { ghl: ghlResult, ownerMail, customerMail });
+  const problems = Object.entries({ ghl: ghlResult, ownerMail, customerMail }).filter(([k, v]) => (v as { ok?: boolean }).ok === false && !(k === "ghl" && (v as { skipped?: string }).skipped));
+  if (problems.length) await reportProblem("Annahme", `Nach der Annahme von ${quote.number} ist etwas nicht durchgelaufen: ${problems.map(([k]) => k).join(", ")}`, { detail: Object.fromEntries(problems), key: "accept-followups", path: `/offerten/onboarding/${onboarding.id}` });
   return { ok: true, quote, onboarding };
 }
 

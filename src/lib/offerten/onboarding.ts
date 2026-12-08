@@ -279,7 +279,7 @@ export async function setOnboardingStatus(id: string, status: Onboarding["status
     if (q?.ghl_opportunity_id && ghl.ghlConfigured()) {
       const stage = live ? process.env.GHL_LIVE_STAGE_NAME || "Onboarded" : process.env.GHL_ONBOARDING_STAGE_NAME || "Onboarding";
       await ghl.moveOpportunityToStage(q.ghl_opportunity_id, result.ghlContactId, stage).then((r) => {
-        if (!r.ok) console.error("GHL Opportunity-Stufe:", r.note);
+        if (!r.ok) void import("@/lib/platform/alerts").then((m) => m.reportProblem("GHL", `Opportunity nicht nach «${stage}» verschoben (${result.company})`, { level: "warning", detail: r.note, key: "stage-live", path: `/offerten/onboarding/${result.id}` }));
       }).catch((e) => console.error("GHL Opportunity-Stufe:", e));
     }
   }

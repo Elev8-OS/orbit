@@ -118,14 +118,9 @@ export async function keepBexioAlive(): Promise<void> {
   try {
     await accessToken(true);
   } catch (err) {
-    // Einmal pro Störung eine Mail an den IT-Kontakt, damit es nicht erst bei der nächsten Rechnung auffällt
-    const to = process.env.ORBIT_SUPPORT_EMAIL;
-    if (to && !c.lastError) {
-      const { mailConfigured, sendMail } = await import("@/lib/mail/send");
-      if (mailConfigured()) {
-        const text = `Orbit kann sich nicht mehr bei bexio anmelden: ${err instanceof Error ? err.message : String(err)}\n\nBitte in Orbit unter Offerten, Einstellungen neu mit bexio verbinden. Bis dahin entstehen keine Rechnungen.`;
-        await sendMail({ to, subject: "Orbit: bexio-Verbindung unterbrochen", html: `<p>${text.replace(/\n/g, "<br>")}</p>`, text, tags: [{ name: "type", value: "bexio_down" }] });
-      }
+    if (!c.lastError) {
+      const { reportProblem } = await import("@/lib/platform/alerts");
+      await reportProblem("bexio", "Orbit kann sich nicht mehr bei bexio anmelden. Bitte in Orbit unter Offerten, Einstellungen neu verbinden. Bis dahin entstehen keine Rechnungen.", { detail: err instanceof Error ? err.message : String(err), key: "bexio-down", path: "/offerten/einstellungen" });
     }
     throw err;
   }

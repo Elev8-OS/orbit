@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { reportProblem } from "@/lib/platform/alerts";
 import * as ghl from "@/lib/offerten/ghl";
-import { handleKickoffBooked, KICKOFF_CALENDAR, OTHER_ONBOARDING_CALENDAR } from "@/lib/offerten/kickoff";
+import { handleKickoffBooked, handleKickoffCancelled, KICKOFF_CALENDAR, OTHER_ONBOARDING_CALENDAR, reportKickoffResult } from "@/lib/offerten/kickoff";
 import { parseAppointmentHook, prepareDemoCall } from "@/lib/offerten/prep";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,15 @@ export async function POST(request: Request) {
         console.error("Kalendername nicht ermittelt:", err);
       }
     }
+    // Abgesagt: nur beim Kick-off relevant (Termin zurücknehmen). Alles andere nach Absage ignorieren.
+    const cancelled = /cancel|abgesagt|storniert/i.test(hook.status ?? "");
+    const kickoff = KICKOFF_CALENDAR().test(cal);
+    if (cancelled) {
+      if (kickoff) await handleKickoffCancelled(hook).then((r) => reportKickoffResult(r, hook), (e) => reportProblem("Kick-off", "Absage des Kick-offs nicht verarbeitet", { detail: e instanceof Error ? e.message : String(e), key: "kickoff-cancel" }));
+      return;
+    }
     // Kick-off-Call: Onboarding vorantreiben. Weitere Onboarding-Calls: nichts tun. Alles andere sind Demo-Calls.
-    if (KICKOFF_CALENDAR().test(cal)) await handleKickoffBooked(hook).catch((e) => console.error("Kick-off gebucht:", e));
+    if (kickoff) await handleKickoffBooked(hook).then((r) => reportKickoffResult(r, hook), (e) => reportProblem("Kick-off", "Buchung des Kick-offs nicht verarbeitet", { detail: e instanceof Error ? e.message : String(e), key: "kickoff-book" }));
     else if (!OTHER_ONBOARDING_CALENDAR().test(cal)) await prepareDemoCall(hook);
   });
   return Response.json({ ok: true });

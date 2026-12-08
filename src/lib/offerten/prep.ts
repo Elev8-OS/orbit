@@ -18,6 +18,8 @@ export type AppointmentHook = {
   startTime: string | null;
   calendarName: string | null;
   assignedEmail: string | null;
+  /** Terminstatus aus dem Aufruf (z.B. "cancelled"), wenn der Workflow ihn mitschickt */
+  status: string | null;
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
@@ -35,7 +37,8 @@ export function parseAppointmentHook(body: unknown): AppointmentHook | null {
     contactId,
     startTime: str(cal.startTime) || str(b.startTime) || null,
     calendarName: str(cal.calendarName) || str(b.calendarName) || null,
-    assignedEmail: str(user.email) || str(b.assignedUserEmail) || null
+    assignedEmail: str(user.email) || str(b.assignedUserEmail) || null,
+    status: str(cal.appointmentStatus) || str(cal.status) || str(b.appointmentStatus) || str(b.appointment_status) || str(b.status) || null
   };
 }
 
@@ -130,7 +133,10 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
     // GHL legt den Meeting-Link (Teams) kurz nach der Buchung an. Erst danach schreiben wir ins Notizfeld, sonst geht der Link verloren.
     await new Promise((r) => setTimeout(r, Math.max(0, 50_000 - (Date.now() - startedAt))));
     // Die Vorbereitung steht nur im Notizfeld des Termins, nicht am Kontakt und in keinem Feld
-    await ghl.appendToAppointmentNotes(hook.appointmentId, (budget) => compactPrep(prep, budget)).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
+    await ghl.appendToAppointmentNotes(hook.appointmentId, (budget) => compactPrep(prep, budget)).then(() => (delivery.note = true), (e) => {
+      delivery.note = String(e);
+      void import("@/lib/platform/alerts").then((m) => m.reportProblem("Demo-Vorbereitung", "Notiz im Termin konnte nicht geschrieben werden", { level: "warning", detail: String(e), key: "demo-note" }));
+    });
     if (ownerEmail && mailConfigured()) {
       const { html, text } = renderEmail({
         lang: "de",
@@ -155,6 +161,7 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
   } catch (err) {
     const message = err instanceof Error ? err.message.slice(0, 400) : String(err);
     console.error(`Demo-Call-Vorbereitung ${hook.appointmentId}:`, err);
+    void import("@/lib/platform/alerts").then((m) => m.reportProblem("Demo-Vorbereitung", `Vorbereitung für Termin ${hook.appointmentId} fehlgeschlagen`, { detail: message, key: "demo-prep" }));
     await sql`UPDATE demo_preps SET status = 'error', error = ${message}, delivery = ${sql.json(delivery as never)} WHERE id = ${id}`.catch(() => {});
     return { ok: false, error: message };
   }

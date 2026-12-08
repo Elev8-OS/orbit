@@ -80,7 +80,7 @@ export async function applyAppointmentStatus(transcript: Transcript): Promise<St
   await ghl.setAppointmentStatus(appt.id, outcome);
   // Stufe der Opportunity mitführen, damit die GHL-Workflows (z.B. Nurturing nach No-Show) auslösen
   const moved = await ghl.moveContactOpportunity(contact.id, outcome === "noshow" ? ghl.STAGE.noShow() : ghl.STAGE.demoCompleted());
-  if (!moved.ok) console.error("Opportunity-Stufe nach Terminstatus:", moved.note);
+  if (!moved.ok) void import("@/lib/platform/alerts").then((m) => m.reportProblem("GHL", `Opportunity nach Terminstatus «${outcome}» nicht verschoben`, { level: "warning", detail: moved.note, key: "stage-appointment" }));
   const reason =
     outcome === "noshow" ? "im Call wurde „No-Show“ festgehalten, kein Gespräch mit dem Lead" : "Gespräch mit dem Lead laut Aufnahme";
   await ghl.addNote(contact.id, `Status set by AI: ${outcome}. Reason: ${reason}. Appointment ${when}.`).catch(() => {});

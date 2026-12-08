@@ -5,6 +5,7 @@ import type { Transcript } from "./fireflies";
 import * as ghl from "./ghl";
 import type { Onboarding } from "./onboarding";
 import { logEvent } from "./store";
+import { reportProblem } from "@/lib/platform/alerts";
 
 /**
  * Hat bei einem Onboarding-Call wirklich ein Gespräch mit dem Kunden stattgefunden?
@@ -44,6 +45,7 @@ export async function reportOnboardingCall(onboarding: Onboarding, transcript: P
     if (outcome === "noshow") await ghl.addTags(onboarding.ghlContactId, ["onboarding-no-show"]).catch(() => {});
   }
   await logEvent(onboarding.quoteId, "Fireflies", outcome === "noshow" ? "onboarding_noshow" : "onboarding_call_unclear", { call, at: transcript.dateString }).catch(() => {});
+  if (outcome === "unclear") await reportProblem("Onboarding", `${call} mit ${who}: Status unklar, es wurde nichts erzeugt`, { level: "warning", key: `unclear-${onboarding.id}`, path: `/offerten/onboarding/${onboarding.id}` });
   if (onboarding.ownerEmail && mailConfigured()) {
     const { html, text: plain } = renderEmail({
       lang: "de",

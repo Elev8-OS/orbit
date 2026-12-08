@@ -25,6 +25,7 @@ export async function exclusive(name: string, task: () => Promise<unknown>): Pro
       await task();
     } catch (err) {
       console.error(`Hintergrundaufgabe ${name} fehlgeschlagen:`, err);
+      void import("./alerts").then((m) => m.reportProblem("Hintergrundaufgabe", `${name} fehlgeschlagen`, { detail: err instanceof Error ? err.message : String(err) }));
     } finally {
       await conn`SELECT pg_advisory_unlock(hashtext(${key}))`.catch(() => {});
     }
