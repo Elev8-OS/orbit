@@ -258,9 +258,12 @@ export async function checkInvoicePayments(): Promise<void> {
       if (state === "paid") {
         await logEvent(r.quote_id, "bexio", "bexio_invoice_paid", { number: r.bexio_invoice_nr }).catch(() => {});
         if (r.ghl_contact_id && ghl.ghlConfigured()) await ghl.addNote(r.ghl_contact_id, `Rechnung ${r.bexio_invoice_nr} ist in bexio bezahlt`).catch(() => {});
+        // Onboarding Fee gehört der Verkaufsperson: Auszahlungsrechnung an Finanzen
+        await (await import("./payout")).sendPayoutInvoice(r.id).catch((e) => console.error("Auszahlungsrechnung:", e));
       }
     } catch (err) {
       await reportProblem("bexio", `Zahlstand von ${r.bexio_invoice_nr} nicht abrufbar`, { detail: err instanceof Error ? err.message : String(err), key: "payment-check" });
     }
   }
+  await (await import("./payout")).retryPayoutInvoices().catch((e) => console.error("Auszahlungsrechnung Wiederholung:", e));
 }

@@ -26,7 +26,7 @@ export type Handbook = {
   sections: HbSection[];
 };
 
-export const HANDBOOK_VERSION = "2026-12";
+export const HANDBOOK_VERSION = "2026-12b";
 
 const de: Handbook = {
   title: "Sales-Handbuch",
@@ -290,6 +290,24 @@ const de: Handbook = {
           ]
         },
         { t: "warn", text: "Rechnung zurücksetzen: Solange die Rechnung nicht versendet ist, löscht der Button «Rechnung zurücksetzen» den Entwurf auch in bexio. Nach dem Versand lässt bexio kein Löschen zu: Storniere die Rechnung in bexio und setze sie danach in Orbit zurück. Der öffentliche Download-Link liefert bis zum Zurücksetzen weiterhin die alte Rechnung." }
+      ]
+    },
+    {
+      id: "auszahlung",
+      title: "Meine Auszahlung der Onboarding-Gebühr",
+      summary: "Rechnungsadresse hinterlegen, Orbit erstellt und sendet deine Rechnung an Elev8.",
+      blocks: [
+        { t: "p", text: "Die Onboarding-Gebühr gehört zu 100 % der Verkaufsperson. Ausbezahlt wird sie gegen Rechnung, sobald der Kunde Elev8 bezahlt hat. Diese Rechnung erstellt Orbit für dich automatisch." },
+        {
+          t: "ol",
+          items: [
+            "Einmalig: Öffne Einstellungen und fülle «Meine Rechnungsadresse» aus (Name, Adresse, IBAN). Bist du MWST- bzw. USt-pflichtig, kreuze das an und gib UID/USt-IdNr. und Satz an. Sonst wird keine MWST ausgewiesen.",
+            "Sobald bexio die Kundenrechnung als vollständig bezahlt meldet (Orbit prüft stündlich), erstellt Orbit deine Rechnung an Elev8 Software AG als PDF.",
+            "Betrag: Nettobetrag der Kundenrechnung (ohne MWST) in derselben Währung. Teilzahlungen lösen nichts aus, erst die volle Zahlung.",
+            "Die Rechnung geht per Mail an die Finanzabteilung von Elev8, du bekommst eine Kopie. Die Nummer hat das Format JJJJ-NNN und zählt pro Person hoch."
+          ]
+        },
+        { t: "warn", text: "Fehlen Angaben in deiner Rechnungsadresse, wartet Orbit, schreibt dir eine Mail und versucht es stündlich neu. Sobald du alles ergänzt hast, geht die Rechnung automatisch raus." }
       ]
     },
     {
@@ -658,6 +676,24 @@ const en: Handbook = {
           ]
         },
         { t: "warn", text: "Resetting an invoice: as long as the invoice has not been sent, the «Reset invoice» button also deletes the draft in bexio. After sending, bexio does not allow deletion: cancel the invoice in bexio and then reset it in Orbit. Until reset, the public download link still serves the old invoice." }
+      ]
+    },
+    {
+      id: "auszahlung",
+      title: "My payout of the onboarding fee",
+      summary: "Enter your invoice address, Orbit creates and sends your invoice to Elev8.",
+      blocks: [
+        { t: "p", text: "The onboarding fee belongs 100% to the salesperson. It is paid out against an invoice once the customer has paid Elev8. Orbit creates this invoice for you automatically." },
+        {
+          t: "ol",
+          items: [
+            "One time: open Settings and fill in \"My invoice address\" (name, address, IBAN). If you are VAT registered, tick the box and enter your VAT ID and rate. Otherwise no VAT is shown.",
+            "As soon as bexio reports the customer invoice as fully paid (Orbit checks hourly), Orbit creates your invoice to Elev8 Software AG as a PDF.",
+            "Amount: the net amount of the customer invoice (excluding VAT) in the same currency. Partial payments trigger nothing, only full payment does.",
+            "The invoice is emailed to Elev8 finance and you get a copy. The number has the format YYYY-NNN and counts up per person."
+          ]
+        },
+        { t: "warn", text: "If details are missing in your invoice address, Orbit waits, emails you and retries every hour. Once you have completed them, the invoice goes out automatically." }
       ]
     },
     {

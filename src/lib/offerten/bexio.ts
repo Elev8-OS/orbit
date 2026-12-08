@@ -278,6 +278,13 @@ export async function invoiceStatus(id: string | number): Promise<number | null>
   }
 }
 
+/** Nettobetrag (ohne MWST) der Rechnung in bexio. null, wenn bexio keinen liefert. */
+export async function invoiceNet(id: string | number): Promise<number | null> {
+  const r = await bexio<{ total_net?: string | number }>(`/2.0/kb_invoice/${id}`);
+  const n = Number(r.total_net);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
 /** Zahlstand aus dem bexio-Status: 9 bezahlt, 16 teilbezahlt, 19 storniert, 7 Entwurf, sonst offen. */
 export const paymentState = (status: number): "draft" | "open" | "partial" | "paid" | "canceled" =>
   status === 9 ? "paid" : status === 16 ? "partial" : status === 19 ? "canceled" : status === DRAFT ? "draft" : "open";

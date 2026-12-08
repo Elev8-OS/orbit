@@ -11,7 +11,7 @@ import type { QuoteDocument } from "./document";
  */
 
 let fontsRegistered = false;
-function registerFonts() {
+export function registerFonts() {
   if (fontsRegistered) return;
   const dir = path.join(process.cwd(), "node_modules", "@fontsource", "inter", "files");
   Font.register({

@@ -1,6 +1,8 @@
 import { currentOffertenUser } from "@/lib/offerten/access";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/offerten/settings";
 import { bexioConnection, bexioOauthConfigured } from "@/lib/offerten/bexio";
+import { getPayoutProfile, PAYOUT_FINANCE_EMAIL } from "@/lib/offerten/payout";
+import { PayoutProfileEditor } from "@/components/offerten/PayoutProfileEditor";
 import { SettingsEditor } from "@/components/offerten/SettingsEditor";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +19,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   if (!user) return null;
   const result = (await searchParams).bexio;
   const conn = user.canManageSettings && bexioOauthConfigured() ? await bexioConnection() : null;
+  const { email: _e, ...profile } = await getPayoutProfile(user.email);
   return (
     <>
+      <PayoutProfileEditor initial={profile} email={user.email} financeEmail={PAYOUT_FINANCE_EMAIL()} />
       {user.canManageSettings && bexioOauthConfigured() && (
         <p style={{ margin: "0 0 16px", fontSize: 14 }}>
           <strong>bexio:</strong>{" "}
