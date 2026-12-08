@@ -7,8 +7,7 @@ import * as ghl from "./ghl";
 
 /**
  * Vorbereitung für Demo-Calls. GHL meldet einen gebuchten Termin (Workflow-Webhook). Orbit erzeugt daraus
- *  - eine interne Vorbereitung (Fakten, Fragen, Risiken) für die zuständige Sales-Person: per Mail und als GHL-Notiz
- *  - eine kurze Zusammenfassung für den Interessenten: ins GHL-Feld (für die Terminbestätigung) und in die Termin-Beschreibung
+ *  - eine interne Vorbereitung (Fakten, Fragen, Risiken) für die zuständige Sales-Person: als Notiz im Termin und per Mail
  * Grundlage sind nur Angaben, die der Interessent selbst gemacht hat (Kontaktfelder und Formular).
  * Notizen, Nachrichten und interne Einschätzungen fliessen nie in den Text für den Interessenten.
  */
@@ -127,7 +126,8 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
     ]
       .filter(Boolean)
       .join("\n\n");
-    await ghl.addNote(contact.id, `Call-Vorbereitung (Orbit)\n\n${internal}`).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
+    // Die Vorbereitung steht nur als Notiz im Termin, nicht am Kontakt und in keinem Feld
+    await ghl.addAppointmentNote(hook.appointmentId, `Call-Vorbereitung (Orbit)\n\n${internal}`, contact.assignedTo).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
     if (ownerEmail && mailConfigured()) {
       const { html, text } = renderEmail({
         lang: "de",
@@ -137,8 +137,7 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
           { type: "paragraph", text: prep.headline },
           ...(prep.facts.length ? ([{ type: "paragraph", text: "Bekannt" }, { type: "list", items: prep.facts }] as const) : []),
           ...(prep.questions.length ? ([{ type: "paragraph", text: "Im Call klären" }, { type: "list", items: prep.questions }] as const) : []),
-          ...(prep.risks.length ? ([{ type: "paragraph", text: "Beachten" }, { type: "list", items: prep.risks }] as const) : []),
-          ...(forProspect ? ([{ type: "paragraph", text: "Das sieht der Interessent in der Einladung:" }, { type: "quote", text: forProspect }] as const) : [])
+          ...(prep.risks.length ? ([{ type: "paragraph", text: "Beachten" }, { type: "list", items: prep.risks }] as const) : [])
         ],
         cta: { label: "Kontakt in GHL öffnen", url: ghl.contactUrl(contact.id) },
         footer: "Diese E-Mail wurde von der Offerten-App in Orbit gesendet."
@@ -147,14 +146,6 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
       delivery.mail = res.ok ? true : res.reason;
     } else delivery.mail = "keine Sales-Person bekannt oder Mail nicht konfiguriert";
 
-    // Zusammenfassung für den Interessenten: Feld für die Terminbestätigung und Beschreibung des Termins
-    const fieldKey = process.env.GHL_PREP_FIELD_KEY?.trim();
-    if (forProspect && fieldKey) {
-      await ghl.setContactField(contact.id, fieldKey, forProspect).then((ok) => (delivery.field = ok ? true : `Feld ${fieldKey} nicht gefunden`), (e) => (delivery.field = String(e)));
-    }
-    if (forProspect) {
-      await ghl.updateAppointmentDescription(hook.appointmentId, forProspect).then(() => (delivery.appointment = true), (e) => (delivery.appointment = String(e)));
-    }
     await sql`UPDATE demo_preps SET status = 'done', language = ${prep.language}, owner_email = ${ownerEmail || null}, internal = ${sql.json(prep as never)},
       prospect = ${forProspect}, delivery = ${sql.json(delivery as never)} WHERE id = ${id}`;
     return { ok: true };

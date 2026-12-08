@@ -326,6 +326,15 @@ export async function updateAppointmentDescription(appointmentId: string, descri
   });
 }
 
+/** Legt eine Notiz am Termin an (im Kalender-Termin unter «Notizen» sichtbar). */
+export async function addAppointmentNote(appointmentId: string, body: string, userId?: string | null): Promise<void> {
+  await ghl(`/calendars/appointments/${encodeURIComponent(appointmentId)}/notes`, {
+    method: "POST",
+    headers: { Version: APPOINTMENT_VERSION },
+    body: JSON.stringify({ body, ...(userId ? { userId } : {}) })
+  });
+}
+
 const APPOINTMENT_VERSION = "2021-04-15";
 
 export type GhlAppointment = { id: string; title: string; calendarId: string; startTime: string; endTime: string; status: string; assignedUserId: string | null };
