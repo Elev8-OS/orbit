@@ -517,15 +517,25 @@ export async function checkConnection(): Promise<{ ok: boolean; detail: string }
 
 /**
  * Verschiebt die Opportunity der Offerte in eine Stufe ihrer Pipeline (nach Name, z.B. "Onboarded").
- * Gibt zurück, was passiert ist, damit der Aufrufer es festhalten kann.
+ * Mit forwardOnly nie rückwärts: Steht sie schon in dieser oder einer späteren Stufe, bleibt sie dort.
  */
-export async function moveOpportunityToStage(opportunityId: string, contactId: string, stageName: string): Promise<{ ok: boolean; note: string }> {
+export async function moveOpportunityToStage(opportunityId: string, contactId: string, stageName: string, forwardOnly = false): Promise<{ ok: boolean; note: string }> {
   const opp = (await opportunitiesForContact(contactId)).find((o) => o.id === opportunityId);
   if (!opp) return { ok: false, note: "Opportunity nicht gefunden" };
   const pipeline = (await pipelines()).find((p) => p.id === opp.pipelineId);
-  const stage = pipeline?.stages.find((st) => st.name.toLowerCase() === stageName.toLowerCase());
+  const stages = pipeline?.stages ?? [];
+  const stage = stages.find((st) => st.name.toLowerCase() === stageName.toLowerCase());
   if (!stage) return { ok: false, note: `Stufe „${stageName}“ nicht in der Pipeline „${pipeline?.name ?? opp.pipelineId}“` };
   if (opp.pipelineStageId === stage.id) return { ok: true, note: "schon in dieser Stufe" };
+  if (forwardOnly && stages.findIndex((st) => st.id === opp.pipelineStageId) > stages.findIndex((st) => st.id === stage.id)) return { ok: true, note: "steht schon weiter hinten" };
   await updateOpportunity(opportunityId, { pipelineStageId: stage.id });
   return { ok: true, note: `verschoben nach ${stage.name}` };
+}
+
+/** Schreibt ein benutzerdefiniertes Feld der Opportunity (über den fieldKey, z.B. "opportunity.kickoff_call"). */
+export async function setOpportunityField(opportunityId: string, fieldKey: string, value: string): Promise<{ ok: boolean; note: string }> {
+  const field = (await customFields()).get(fieldKey);
+  if (!field) return { ok: false, note: `Feld „${fieldKey}“ nicht gefunden` };
+  await ghl(`/opportunities/${encodeURIComponent(opportunityId)}`, { method: "PUT", body: JSON.stringify({ customFields: [{ id: field.id, field_value: value }] }) });
+  return { ok: true, note: "gesetzt" };
 }
