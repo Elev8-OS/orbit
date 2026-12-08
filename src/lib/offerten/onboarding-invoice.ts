@@ -205,6 +205,8 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
     const status = await bexio.invoiceStatus(id);
     if (status === null) throw new Error("Die Rechnung gibt es in bexio nicht mehr. Bitte zurücksetzen und neu erstellen.");
     if (bexio.isDraft(status)) {
+      // Rechnungsdatum und Fälligkeit zählen ab dem Versand. Gelingt das nicht, bleibt das Datum vom Erstellen.
+      await bexio.setInvoiceDates(id, DUE_DAYS).catch((e) => console.error("bexio Datum beim Versand:", e));
       await bexio.issueInvoice(id);
       issued = true;
     }

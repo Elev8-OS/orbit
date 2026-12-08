@@ -298,3 +298,12 @@ export async function invoicePdf(id: string | number): Promise<{ filename: strin
   const name = (r.name || `Rechnung-${id}`).replace(/[^\p{L}\p{N} ._-]/gu, "");
   return { filename: name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`, data: Buffer.from(r.content, "base64") };
 }
+
+/** Setzt Rechnungsdatum auf heute und Fälligkeit auf heute + Tage (nur im Entwurf möglich). */
+export async function setInvoiceDates(id: string | number, dueDays: number): Promise<void> {
+  const inv = await bexio<{ user_id: number; mwst_type: number; mwst_is_net: boolean }>(`/2.0/kb_invoice/${id}`);
+  await bexio(`/2.0/kb_invoice/${id}`, {
+    method: "POST",
+    body: { user_id: inv.user_id, mwst_type: inv.mwst_type, mwst_is_net: inv.mwst_is_net, is_valid_from: dateOffset(0), is_valid_to: dateOffset(dueDays) }
+  });
+}
