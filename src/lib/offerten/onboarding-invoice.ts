@@ -45,13 +45,18 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
       addressLines: acc?.addressLines?.length ? acc.addressLines : quote.recipient.addressLines,
       country
     });
-    // Reverse Charge: Hinweis im Fusstext der Rechnung, in der Sprache der Offerte, mit der USt-IdNr. des Kunden
-    const reverse = isReverseCharge(country, await getSettings());
-    const labels = DOC_LABELS[quote.language];
+    // Fusstext in der Sprache des Landes (DE/AT/CH/LI deutsch, sonst englisch): Ansprechpartner, bei Reverse Charge der Hinweis mit USt-IdNr.
+    const lang = ["DE", "AT", "CH", "LI"].includes(country) ? "de" : "en";
+    const labels = DOC_LABELS[lang];
     const vatId = acc?.vatId || quote.recipient.vatId || "";
-    const taxNote = reverse
-      ? [country === "DE" ? labels.reverseCharge : labels.reverseChargeEu, vatId ? `${quote.language === "en" ? "Customer VAT ID" : "USt-IdNr. des Leistungsempfängers"}: ${vatId}` : ""].filter(Boolean).join("\n")
-      : "";
+    const owner = quote.ownerName || onboarding.ownerName;
+    const taxNote = [
+      owner ? `${lang === "de" ? "Ihr Ansprechpartner" : "Your contact"}: ${owner}` : "",
+      isReverseCharge(country, await getSettings()) ? (country === "DE" ? labels.reverseCharge : labels.reverseChargeEu) : "",
+      isReverseCharge(country, await getSettings()) && vatId ? `${lang === "de" ? "USt-IdNr. des Leistungsempfängers" : "Customer VAT ID"}: ${vatId}` : ""
+    ]
+      .filter(Boolean)
+      .join("\n");
     const invoice = await bexio.createInvoice({
       contactId: contact.id,
       currency: quote.currency,
