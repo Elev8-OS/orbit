@@ -542,6 +542,7 @@
       "convert": "Switch to dynamic checklists",
       "convertHint": "Start stays, with what we know from the demo call and the booking link. Setup and fine-tuning are created after the calls. Only possible while nothing there is done.",
       "advance": "Call done: create the next checklist",
+      "sendFinal": "Send minutes to customer",
       "advanceLast": "Close the last call",
       "advanceHint": "Optional. Without notes Orbit uses the latest Fireflies call with the customer. The next checklist is built from the protocol and the current status.",
       "notes": "Call notes (optional)",

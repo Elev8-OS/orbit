@@ -24,6 +24,8 @@ export type EmailContent = {
   heading: string;
   blocks: Block[];
   cta?: { label: string; url: string };
+  /** Zweite, zurückhaltende Schaltfläche unter der ersten */
+  cta2?: { label: string; url: string };
   footer: string;
 };
 
@@ -72,6 +74,13 @@ export function renderEmail(content: EmailContent): { html: string; text: string
         content.cta.label
       )}</a></td></tr></table>`
     : "";
+  const cta2 = content.cta2
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 8px;"><tr><td style="border-radius:10px;border:1px solid #000;"><a href="${escapeHtml(
+        content.cta2.url
+      )}" style="display:inline-block;padding:12px 21px;font:600 15px/1 ${FONT};color:#000;text-decoration:none;border-radius:10px;">${escapeHtml(
+        content.cta2.label
+      )}</a></td></tr></table>`
+    : "";
 
   const html = `<!doctype html>
 <html lang="${content.lang}">
@@ -90,6 +99,7 @@ export function renderEmail(content: EmailContent): { html: string; text: string
       <h1 style="margin:0 0 18px;font:700 24px/1.25 ${FONT};color:#000;letter-spacing:-0.02em;">${escapeHtml(content.heading)}</h1>
       ${content.blocks.map(renderBlock).join("\n      ")}
       ${cta}
+      ${cta2}
     </td></tr>
     <tr><td style="padding:18px 28px;font:400 12px/1.5 ${FONT};color:#8A8A8A;">${escapeHtml(content.footer)}</td></tr>
   </table>
@@ -103,6 +113,7 @@ export function renderEmail(content: EmailContent): { html: string; text: string
     "",
     ...content.blocks.map((b) => renderBlockText(b) + "\n"),
     content.cta ? `${content.cta.label}: ${content.cta.url}\n` : "",
+    content.cta2 ? `${content.cta2.label}: ${content.cta2.url}\n` : "",
     "—",
     content.footer
   ].join("\n");

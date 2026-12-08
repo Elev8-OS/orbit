@@ -542,6 +542,7 @@
       "convert": "Auf dynamische Checklisten umstellen",
       "convertHint": "Start bleibt mit dem Wissen aus dem Demo-Call und dem Terminlink. Einrichtung und Feinschliff entstehen nach den Calls. Nur möglich, solange dort nichts erledigt ist.",
       "advance": "Call abgeschlossen: nächste Checkliste erzeugen",
+      "sendFinal": "Protokoll an Kunden senden",
       "advanceLast": "Letzten Call abschliessen",
       "advanceHint": "Optional. Ohne Notizen nutzt Orbit den letzten Fireflies-Call mit dem Kunden. Aus Protokoll und Stand der Checkliste entsteht die nächste.",
       "notes": "Notizen zum Call (optional)",

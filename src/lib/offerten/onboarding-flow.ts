@@ -221,6 +221,10 @@ export async function advanceOnboarding(
   if (next) {
     if (settings.onboarding?.autoSend) sent = await sendChecklist(saved.id, opts.actor);
     else await notifyOwnerForReview(saved, next, quote);
+  } else if (protocol) {
+    // Letzter Call: nur das Protokoll geht an den Kunden
+    if (settings.onboarding?.autoSend) sent = await sendChecklist(saved.id, opts.actor);
+    else await notifyOwnerForReview(saved, "golive", quote, true);
   }
   return { ok: true, onboarding: (await getOnboarding(saved.id)) ?? saved, generated: next, sent, usedClaude };
 }
@@ -241,42 +245,77 @@ function bookingItem(phase: OnboardingPhase, lang: Lang, url: string): Onboardin
 
 const MAIL = {
   de: {
-    sie: { subject: "Ihre nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Guten Tag ${n}`, body: "Vielen Dank für das Gespräch. Wir haben Ihre Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin sehen Sie, was Sie erledigen und was wir übernehmen. Bitte erledigen Sie Ihre Punkte bis zum nächsten Call, den Sie direkt dort buchen.", cta: "Checkliste öffnen" },
-    du: { subject: "Deine nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Hallo ${n}`, body: "Vielen Dank für das Gespräch. Wir haben deine Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin siehst du, was du erledigst und was wir übernehmen. Bitte erledige deine Punkte bis zum nächsten Call, den du direkt dort buchst.", cta: "Checkliste öffnen" }
+    sie: {
+      subject: "Ihre nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Guten Tag ${n}`,
+      body: "Vielen Dank für das Gespräch. Unten finden Sie das Protokoll. Wir haben Ihre Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin sehen Sie, was Sie erledigen und was wir übernehmen. Bitte erledigen Sie Ihre Punkte bis zum nächsten Call.",
+      cta: "Checkliste öffnen", book: (n: number) => `Termin für Call ${n} buchen`,
+      protocol: "Das haben wir besprochen", decisions: "Vereinbart", open: "Noch offen",
+      finalSubject: "Protokoll und Abschluss Ihres Onboardings", finalHeading: "Ihr Onboarding ist abgeschlossen",
+      finalBody: "Vielen Dank für die gute Zusammenarbeit. Hier das Protokoll unseres letzten Calls. Bei Fragen melden Sie sich jederzeit.", finalCta: "Checkliste ansehen"
+    },
+    du: {
+      subject: "Deine nächste Onboarding-Checkliste", heading: (p: string) => `Weiter mit ${p}`, hi: (n: string) => `Hallo ${n}`,
+      body: "Vielen Dank für das Gespräch. Unten findest du das Protokoll. Wir haben deine Onboarding-Checkliste für den nächsten Schritt aktualisiert. Darin siehst du, was du erledigst und was wir übernehmen. Bitte erledige deine Punkte bis zum nächsten Call.",
+      cta: "Checkliste öffnen", book: (n: number) => `Termin für Call ${n} buchen`,
+      protocol: "Das haben wir besprochen", decisions: "Vereinbart", open: "Noch offen",
+      finalSubject: "Protokoll und Abschluss deines Onboardings", finalHeading: "Dein Onboarding ist abgeschlossen",
+      finalBody: "Vielen Dank für die gute Zusammenarbeit. Hier das Protokoll unseres letzten Calls. Bei Fragen melde dich jederzeit.", finalCta: "Checkliste ansehen"
+    }
   },
-  en: { subject: "Your next onboarding checklist", heading: (p: string) => `Next up: ${p}`, hi: (n: string) => `Dear ${n},`, body: "Thank you for the call. We have updated your onboarding checklist for the next step. It shows what you do and what we take care of. Please complete your items before the next call, which you book right there.", cta: "Open checklist" }
+  en: {
+    subject: "Your next onboarding checklist", heading: (p: string) => `Next up: ${p}`, hi: (n: string) => `Dear ${n},`,
+    body: "Thank you for the call. You will find the minutes below. We have updated your onboarding checklist for the next step. It shows what you do and what we take care of. Please complete your items before the next call.",
+    cta: "Open checklist", book: (n: number) => `Book call ${n}`,
+    protocol: "What we discussed", decisions: "Agreed", open: "Still open",
+    finalSubject: "Minutes and wrap-up of your onboarding", finalHeading: "Your onboarding is complete",
+    finalBody: "Thank you for the great collaboration. Here are the minutes of our last call. Get in touch any time if you have questions.", finalCta: "View checklist"
+  }
 } as const;
 const PHASE_LABEL = { de: { start: "Start", setup: "Einrichtung", golive: "Feinschliff" }, en: { start: "Start", setup: "Setup", golive: "Fine-tuning" } } as const;
 
-/** Schickt dem Kunden den Link zur aktuellen Checkliste. Markiert den offenen Schritt als gesendet. */
+/**
+ * Schickt dem Kunden nach einem Call das Protokoll, den Link zur neuen Checkliste und den Link zur Buchung des nächsten
+ * Calls. Nach dem letzten Call gibt es keinen nächsten Schritt: dann geht nur das Protokoll raus.
+ */
 export async function sendChecklist(id: string, actor: string): Promise<boolean> {
   const onboarding = await getOnboarding(id);
   if (!onboarding || !onboarding.contactEmail || !mailConfigured()) return false;
-  const step = onboarding.steps.find((s) => s.status === "open");
+  const openStep = onboarding.steps.find((s) => s.status === "open");
+  const lastDone = [...onboarding.steps].reverse().find((s) => s.status === "done" && s.protocol);
+  const final = !openStep && onboarding.steps.length > 0 && onboarding.steps[onboarding.steps.length - 1].status === "done" && !onboarding.steps[onboarding.steps.length - 1].sentAt;
+  const step = openStep ?? (final ? onboarding.steps[onboarding.steps.length - 1] : null);
   if (!step) return false;
   const quote = await getQuote(onboarding.quoteId);
   const settings = await getSettings();
   const lang = onboarding.language === "en" ? "en" : "de";
   const tx = lang === "en" ? MAIL.en : MAIL.de[onboarding.addressForm === "du" ? "du" : "sie"];
   const name = onboarding.addressForm === "du" ? onboarding.contactName.split(" ")[0] || onboarding.contactName : onboarding.contactName;
+  const protocol = lastDone?.protocol ?? null;
+  const protocolBlocks = protocol
+    ? [
+        ...(protocol.summary ? [{ type: "paragraph" as const, text: tx.protocol }, { type: "quote" as const, text: protocol.summary }] : []),
+        ...(protocol.decisions.length ? [{ type: "paragraph" as const, text: tx.decisions }, { type: "list" as const, items: protocol.decisions }] : []),
+        ...(protocol.openPoints.length ? [{ type: "paragraph" as const, text: tx.open }, { type: "list" as const, items: protocol.openPoints }] : [])
+      ]
+    : [];
+  const nextCall = step.phase === "setup" ? { n: 2, url: settings.onboarding?.setupBookingUrl?.trim() } : step.phase === "golive" ? { n: 3, url: settings.onboarding?.goliveBookingUrl?.trim() } : null;
+  const subject = final ? tx.finalSubject : tx.subject;
   const { html, text } = renderEmail({
     lang,
-    preheader: tx.subject,
-    heading: tx.heading(PHASE_LABEL[lang][step.phase]),
-    blocks: [
-      { type: "paragraph", text: tx.hi(name || "") },
-      { type: "paragraph", text: tx.body }
-    ],
-    cta: { label: tx.cta, url: onboardingUrl(onboarding.token) },
+    preheader: subject,
+    heading: final ? tx.finalHeading : tx.heading(PHASE_LABEL[lang][step.phase]),
+    blocks: [{ type: "paragraph", text: tx.hi(name || "") }, { type: "paragraph", text: final ? tx.finalBody : tx.body }, ...protocolBlocks],
+    cta: { label: final ? tx.finalCta : tx.cta, url: onboardingUrl(onboarding.token) },
+    ...(!final && nextCall?.url ? { cta2: { label: tx.book(nextCall.n), url: nextCall.url } } : {}),
     footer: `${settings.issuer.company} · ${formatDate(new Date(), lang)}`
   });
   const res = await sendMail({
     to: onboarding.contactEmail,
-    subject: tx.subject,
+    subject,
     html,
     text,
     replyTo: onboarding.ownerEmail || undefined,
-    tags: [{ name: "type", value: "onboarding_checklist" }]
+    tags: [{ name: "type", value: final ? "onboarding_final" : "onboarding_checklist" }]
   });
   if (!res.ok) {
     if (quote) await logEvent(quote.id, actor, "onboarding_send_failed", { error: res.reason });
@@ -284,22 +323,24 @@ export async function sendChecklist(id: string, actor: string): Promise<boolean>
   }
   const steps = onboarding.steps.map((s) => (s === step ? { ...s, sentAt: new Date().toISOString() } : s));
   await saveChecklist(onboarding.id, onboarding.items, steps);
-  if (quote) await logEvent(quote.id, actor, "onboarding_sent", { phase: step.phase, to: onboarding.contactEmail });
+  if (quote) await logEvent(quote.id, actor, "onboarding_sent", { phase: step.phase, to: onboarding.contactEmail, final });
   return true;
 }
 
-async function notifyOwnerForReview(onboarding: Onboarding, phase: OnboardingPhase, quote: Quote | null) {
+async function notifyOwnerForReview(onboarding: Onboarding, phase: OnboardingPhase, quote: Quote | null, final = false) {
   const to = onboarding.ownerEmail;
   if (!to || !mailConfigured()) return;
   const who = onboarding.company || onboarding.contactName;
   const { html, text } = renderEmail({
     lang: "de",
-    preheader: `Checkliste ${PHASE_LABEL.de[phase]} für ${who} liegt zur Prüfung bereit.`,
-    heading: `Nächste Checkliste für ${who}`,
+    preheader: final ? `Abschluss-Protokoll für ${who} liegt zur Prüfung bereit.` : `Checkliste ${PHASE_LABEL.de[phase]} für ${who} liegt zur Prüfung bereit.`,
+    heading: final ? `Abschluss-Protokoll für ${who}` : `Nächste Checkliste für ${who}`,
     blocks: [
-      { type: "paragraph", text: `Nach dem Call hat Orbit die Checkliste „${PHASE_LABEL.de[phase]}“ erzeugt${quote ? ` (Offerte ${quote.number})` : ""}. Bitte prüfen und dem Kunden senden. Protokoll des Calls und Punkte stehen in Orbit.` }
+      { type: "paragraph", text: final
+        ? `Nach dem letzten Call hat Orbit das Protokoll erstellt${quote ? ` (Offerte ${quote.number})` : ""}. Bitte prüfen und dem Kunden senden.`
+        : `Nach dem Call hat Orbit die Checkliste „${PHASE_LABEL.de[phase]}“ erzeugt${quote ? ` (Offerte ${quote.number})` : ""}. Bitte prüfen und dem Kunden senden. Das Protokoll geht mit der Checkliste und dem Link zum nächsten Call an den Kunden.` }
     ],
-    cta: { label: "Checkliste prüfen", url: `${orbitUrl()}/offerten/onboarding/${onboarding.id}` },
+    cta: { label: final ? "Protokoll prüfen" : "Checkliste prüfen", url: `${orbitUrl()}/offerten/onboarding/${onboarding.id}` },
     footer: "Diese E-Mail wurde von der Offerten-App in Orbit gesendet."
   });
   await sendMail({ to, subject: `Checkliste bereit: ${who}`, html, text, tags: [{ name: "type", value: "onboarding_review" }] });

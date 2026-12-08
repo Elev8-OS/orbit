@@ -60,7 +60,9 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
           step={(() => {
             const idx = onboarding.steps.findIndex((s) => s.status === "open");
             const open = idx >= 0 ? onboarding.steps[idx] : null;
-            return open ? { phase: open.phase, isLast: idx === onboarding.steps.length - 1, sent: Boolean(open.sentAt), first: idx === 0 } : null;
+            if (open) return { phase: open.phase, isLast: idx === onboarding.steps.length - 1, sent: Boolean(open.sentAt), first: idx === 0, final: false };
+            const last = onboarding.steps[onboarding.steps.length - 1];
+            return last && last.status === "done" && last.protocol ? { phase: last.phase, isLast: true, sent: Boolean(last.sentAt), first: false, final: true } : null;
           })()}
           labels={{
             convert: t("convert"),
@@ -70,6 +72,7 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             advanceHint: t("advanceHint"),
             notes: t("notes"),
             send: t("send"),
+            sendFinal: t("sendFinal"),
             sent: t("sent"),
             generated: t("generated"),
             copyLink: t("copyLink"),

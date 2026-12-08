@@ -16,10 +16,10 @@ export function OnboardingTeamActions({
   customerPath: string;
   status: "open" | "live";
   /** Offener Schritt: Phase, ob er der letzte ist, ob die Checkliste schon an den Kunden ging; null bei älteren Onboardings */
-  step: { phase: string; isLast: boolean; sent: boolean; first: boolean } | null;
+  step: { phase: string; isLast: boolean; sent: boolean; first: boolean; final: boolean } | null;
   /** Onboarding aus der Zeit vor den drei Schritten */
   legacy: boolean;
-  labels: { convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  labels: { convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
@@ -109,13 +109,13 @@ export function OnboardingTeamActions({
           <p className="of-hint">{labels.convertHint}</p>
         </div>
       )}
-      {step && !step.isLast && !step.first && !sentFlag && (
+      {step && ((!step.isLast && !step.first) || step.final) && !sentFlag && (
         <button type="button" className="button-yellow" disabled={busy} onClick={send}>
-          <Mail size={16} aria-hidden="true" /> {labels.send}
+          <Mail size={16} aria-hidden="true" /> {step.final ? labels.sendFinal : labels.send}
         </button>
       )}
       {step && !step.first && sentFlag && <span className="of-muted of-small">{labels.sent}</span>}
-      {step && (
+      {step && !step.final && (
         <div style={{ flexBasis: "100%" }}>
           <label className="of-field">
             <span className="field-label">{labels.notes}</span>
