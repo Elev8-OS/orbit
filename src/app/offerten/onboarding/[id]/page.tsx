@@ -69,6 +69,11 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             error: onboarding.invoiceError,
             sentTo: onboarding.invoice?.sentTo ?? null,
             recipient: quote?.acceptance?.email || onboarding.contactEmail,
+            openedLabel: onboarding.invoice?.openedAt
+              ? t("invoiceOpened", { date: new Date(onboarding.invoice.openedAt).toLocaleString(locale === "de" ? "de-CH" : "en-GB", { dateStyle: "short", timeStyle: "short" }), count: onboarding.invoice.openCount })
+              : onboarding.invoice?.sentAt
+                ? t("invoiceNotOpened")
+                : null,
             paidLabel: (() => {
               const inv = onboarding.invoice;
               if (!inv?.sentAt) return null;

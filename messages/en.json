@@ -573,6 +573,8 @@
       "sendFinal": "Send minutes to customer",
       "invoiceCreate": "Create invoice in bexio",
       "invoiceOpen": "Invoice (PDF)",
+      "invoiceOpened": "link opened on {date} ({count}×)",
+      "invoiceNotOpened": "link not opened yet",
       "invoicePaid": "paid on {date}",
       "invoicePartial": "partially paid",
       "invoiceCanceled": "cancelled in bexio",

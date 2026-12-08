@@ -573,6 +573,8 @@
       "sendFinal": "Protokoll an Kunden senden",
       "invoiceCreate": "Rechnung in bexio erstellen",
       "invoiceOpen": "Rechnung (PDF)",
+      "invoiceOpened": "Link geöffnet am {date} ({count}×)",
+      "invoiceNotOpened": "Link noch nicht geöffnet",
       "invoicePaid": "bezahlt am {date}",
       "invoicePartial": "teilweise bezahlt",
       "invoiceCanceled": "in bexio storniert",

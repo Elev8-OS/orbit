@@ -138,7 +138,7 @@ export async function resetOnboardingInvoice(onboardingId: string, actor: string
       return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : String(err) };
     }
   }
-  await sql`UPDATE onboardings SET bexio_invoice_id = NULL, bexio_invoice_nr = NULL, bexio_invoice_url = NULL, bexio_invoiced_at = NULL, bexio_error = NULL, bexio_sent_at = NULL, bexio_sent_to = NULL, bexio_status = NULL, bexio_paid_at = NULL, updated_at = now() WHERE id = ${o.id}`;
+  await sql`UPDATE onboardings SET bexio_invoice_id = NULL, bexio_invoice_nr = NULL, bexio_invoice_url = NULL, bexio_invoiced_at = NULL, bexio_error = NULL, bexio_sent_at = NULL, bexio_sent_to = NULL, bexio_status = NULL, bexio_paid_at = NULL, bexio_opened_at = NULL, bexio_open_count = 0, updated_at = now() WHERE id = ${o.id}`;
   const quote = await getQuote(o.quoteId);
   if (quote && o.invoice) await logEvent(quote.id, actor, "bexio_invoice_reset", { number: o.invoice.number }).catch(() => {});
   return { ok: true };

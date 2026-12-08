@@ -59,7 +59,7 @@ export type Onboarding = {
   status: "open" | "live";
   liveAt: string | null;
   /** Rechnung über die Onboarding Fee in bexio */
-  invoice: { id: string; number: string; url: string; at: string | null; sentAt: string | null; sentTo: string | null; payment: "open" | "partial" | "paid" | "canceled" | null; paidAt: string | null } | null;
+  invoice: { id: string; number: string; url: string; at: string | null; sentAt: string | null; sentTo: string | null; payment: "open" | "partial" | "paid" | "canceled" | null; paidAt: string | null; openedAt: string | null; openCount: number } | null;
   invoiceError: string | null;
   createdAt: string;
   updatedAt: string;
@@ -85,7 +85,7 @@ function toOnboarding(r: Row): Onboarding {
     steps: (r.steps as OnboardingStep[]) ?? [],
     status: (r.status as Onboarding["status"]) ?? "open",
     liveAt: iso(r.live_at),
-    invoice: r.bexio_invoice_id ? { id: r.bexio_invoice_id as string, number: (r.bexio_invoice_nr as string) ?? "", url: (r.bexio_invoice_url as string) ?? "", at: iso(r.bexio_invoiced_at), sentAt: iso(r.bexio_sent_at), sentTo: (r.bexio_sent_to as string) ?? null, payment: (r.bexio_status as "open" | "partial" | "paid" | "canceled") ?? null, paidAt: iso(r.bexio_paid_at) } : null,
+    invoice: r.bexio_invoice_id ? { id: r.bexio_invoice_id as string, number: (r.bexio_invoice_nr as string) ?? "", url: (r.bexio_invoice_url as string) ?? "", at: iso(r.bexio_invoiced_at), sentAt: iso(r.bexio_sent_at), sentTo: (r.bexio_sent_to as string) ?? null, payment: (r.bexio_status as "open" | "partial" | "paid" | "canceled") ?? null, paidAt: iso(r.bexio_paid_at), openedAt: iso(r.bexio_opened_at), openCount: Number(r.bexio_open_count ?? 0) } : null,
     invoiceError: r.bexio_error && r.bexio_error !== "in Arbeit" ? (r.bexio_error as string) : null,
     createdAt: iso(r.created_at)!,
     updatedAt: iso(r.updated_at)!

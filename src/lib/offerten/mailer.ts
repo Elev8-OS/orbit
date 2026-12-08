@@ -63,12 +63,21 @@ async function getGraphToken(): Promise<string> {
   return graphToken.value;
 }
 
+/** Macht Web-Adressen im (bereits maskierten) Text klickbar. Satzzeichen am Ende gehören nicht zum Link. */
+function linkify(escaped: string): string {
+  return escaped.replace(/https?:\/\/[^\s<]+/g, (url) => {
+    const m = url.match(/^(.*?)((?:[.,;:!?)]|&quot;|&#39;)*)$/);
+    const href = m?.[1] || url;
+    return `<a href="${href}" style="color:#0b57d0;">${href}</a>${m?.[2] ?? ""}`;
+  });
+}
+
 /** Einfaches, kundentaugliches HTML aus dem Klartext (Absätze, Zeilenumbrüche). */
 export function textToHtml(text: string): string {
   const paragraphs = text
     .trim()
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px;">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .map((p) => `<p style="margin:0 0 14px;">${linkify(escapeHtml(p)).replace(/\n/g, "<br>")}</p>`)
     .join("");
   return `<div style="font:400 15px/1.6 'Segoe UI',Inter,Arial,sans-serif;color:#1a1a1a;">${paragraphs}</div>`;
 }
