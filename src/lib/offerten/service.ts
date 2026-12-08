@@ -5,6 +5,7 @@ import { buildDocument, type QuoteDocument } from "./document";
 import { getTranscript, internalDomains, isInternalEmail, type Transcript } from "./fireflies";
 import * as ghl from "./ghl";
 import { acceptUrl } from "./links";
+import { judgeOnboardingCall, reportOnboardingCall } from "./onboarding-noshow";
 import { applyAppointmentStatus } from "./appointment-status";
 import { advanceOnboarding } from "./onboarding-flow";
 import { findOpenOnboardingByEmails } from "./onboarding";
@@ -369,6 +370,13 @@ export async function processMeeting(meetingId: string): Promise<void> {
     const customer = await findOpenOnboardingByEmails(everyone.filter((e) => !isInternalEmail(e)));
     const heldAfterAcceptance = customer && (!transcript.dateString || new Date(transcript.dateString).getTime() >= new Date(customer.createdAt).getTime() - 3_600_000);
     if (customer && heldAfterAcceptance) {
+      // Nur weitermachen, wenn der Kunde wirklich da war. Sonst keine Checkliste aus einem leeren Gespräch.
+      const outcome = judgeOnboardingCall(transcript);
+      if (outcome !== "held") {
+        const note = await reportOnboardingCall(customer, transcript, outcome);
+        await finishMeeting(meetingId, { ...base, status: "onboarding_call", quoteId: customer.quoteId, reason: note });
+        return;
+      }
       const result = await advanceOnboarding(customer.id, { transcript, actor: "Fireflies" });
       await finishMeeting(meetingId, {
         ...base,

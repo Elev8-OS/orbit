@@ -14,13 +14,21 @@ import * as ghl from "./ghl";
  */
 
 export const REVIEW_TAG = "[ai] - status check needed";
-const NO_SHOW = /\bno[\s-]?show\b|nicht erschienen|nicht aufgetaucht|nicht teilgenommen|hat sich nicht gemeldet|kam nicht/i;
+export const NO_SHOW = /\bno[\s-]?show\b|nicht erschienen|nicht aufgetaucht|nicht teilgenommen|hat sich nicht gemeldet|kam nicht/i;
 const REAL_CONVERSATION_SENTENCES = 30;
 
 export function appointmentStatusEnabled(): boolean {
-  return process.env.GHL_APPOINTMENT_STATUS === "true" && ghl.ghlConfigured() && demoCalendars().size > 0;
+  return process.env.GHL_APPOINTMENT_STATUS === "true" && ghl.ghlConfigured();
 }
 const demoCalendars = () => new Set((process.env.GHL_DEMO_CALENDAR_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+
+/** Demo-Kalender: die in GHL_DEMO_CALENDAR_IDS, sonst alle, deren Name zu GHL_DEMO_CALENDAR_PATTERN passt (Standard "demo"). Onboarding-Kalender nie. */
+async function isDemoCalendar(calendarId: string): Promise<boolean> {
+  const ids = demoCalendars();
+  if (ids.size) return ids.has(calendarId);
+  const name = (await ghl.calendarNames().catch(() => new Map<string, string>())).get(calendarId) ?? "";
+  return new RegExp(process.env.GHL_DEMO_CALENDAR_PATTERN || "demo", "i").test(name) && !/kick[\s-]?off|onboarding/i.test(name);
+}
 
 export type Outcome = "showed" | "noshow" | "unclear";
 
@@ -51,10 +59,12 @@ export async function applyAppointmentStatus(transcript: Transcript): Promise<St
   }
   if (!contact) return { handled: false };
 
-  const calls = demoCalendars();
   const held = transcript.dateString ? new Date(transcript.dateString).getTime() : NaN;
-  const candidates = (await ghl.contactAppointments(contact.id).catch(() => []))
-    .filter((a) => calls.has(a.calendarId) && a.status === "confirmed" && new Date(a.endTime).getTime() < Date.now())
+  const demoFlags = new Map<string, boolean>();
+  const all = await ghl.contactAppointments(contact.id).catch(() => []);
+  for (const a of all) if (!demoFlags.has(a.calendarId)) demoFlags.set(a.calendarId, await isDemoCalendar(a.calendarId));
+  const candidates = all
+    .filter((a) => demoFlags.get(a.calendarId) && a.status === "confirmed" && new Date(a.endTime).getTime() < Date.now())
     .filter((a) => Number.isNaN(held) || Math.abs(new Date(a.startTime).getTime() - held) < 90 * 60_000);
   if (candidates.length !== 1) return { handled: false };
   const appt = candidates[0];

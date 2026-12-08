@@ -539,3 +539,14 @@ export async function setOpportunityField(opportunityId: string, fieldKey: strin
   await ghl(`/opportunities/${encodeURIComponent(opportunityId)}`, { method: "PUT", body: JSON.stringify({ customFields: [{ id: field.id, field_value: value }] }) });
   return { ok: true, note: "gesetzt" };
 }
+
+let calendarCache: { at: number; byId: Map<string, string> } | null = null;
+
+/** Kalender des Kontos: ID → Name (10 Minuten gemerkt) */
+export async function calendarNames(): Promise<Map<string, string>> {
+  if (calendarCache && Date.now() - calendarCache.at < 10 * 60_000) return calendarCache.byId;
+  const data = await ghl<{ calendars?: { id: string; name?: string }[] }>(`/calendars/?locationId=${locationId()}`, { headers: { Version: APPOINTMENT_VERSION } });
+  const byId = new Map((data.calendars ?? []).map((c) => [c.id, c.name ?? ""]));
+  calendarCache = { at: Date.now(), byId };
+  return byId;
+}
