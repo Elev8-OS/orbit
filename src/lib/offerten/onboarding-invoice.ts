@@ -20,7 +20,7 @@ export type InvoiceResult = { ok: true; number: string; url: string } | { ok: fa
  * Läuft einmal pro Onboarding. Versand bleibt manuell in bexio.
  */
 export async function invoiceOnboardingFee(onboardingId: string, actor: string): Promise<InvoiceResult> {
-  if (!bexio.bexioConfigured()) return { ok: false, error: "bexio nicht konfiguriert" };
+  if (!(await bexio.bexioConfigured())) return { ok: false, error: "bexio nicht konfiguriert" };
   const onboarding = await getOnboarding(onboardingId);
   if (!onboarding) return { ok: false, error: "Onboarding nicht gefunden" };
   if (onboarding.invoice) return { ok: true, number: onboarding.invoice.number, url: onboarding.invoice.url };

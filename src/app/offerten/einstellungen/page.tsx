@@ -1,11 +1,33 @@
 import { currentOffertenUser } from "@/lib/offerten/access";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/offerten/settings";
+import { bexioConnection, bexioOauthConfigured } from "@/lib/offerten/bexio";
 import { SettingsEditor } from "@/components/offerten/SettingsEditor";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
+const RESULT: Record<string, string> = {
+  ok: "bexio ist verbunden.",
+  abgebrochen: "Die Anmeldung bei bexio wurde abgebrochen.",
+  abgelaufen: "Die Anmeldung ist abgelaufen. Bitte noch einmal starten.",
+  fehler: "Die Verbindung mit bexio ist fehlgeschlagen. Details stehen im Log."
+};
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ bexio?: string }> }) {
   const user = await currentOffertenUser();
   if (!user) return null;
-  return <SettingsEditor initial={await getSettings()} defaults={DEFAULT_SETTINGS} canEdit={user.canManageSettings} />;
+  const result = (await searchParams).bexio;
+  const conn = user.canManageSettings && bexioOauthConfigured() ? await bexioConnection() : null;
+  return (
+    <>
+      {user.canManageSettings && bexioOauthConfigured() && (
+        <p style={{ margin: "0 0 16px", fontSize: 14 }}>
+          <strong>bexio:</strong>{" "}
+          {conn ? `verbunden von ${conn.connectedBy ?? "–"}, zuletzt erneuert am ${conn.refreshedAt.toLocaleDateString("de-CH")}. ` : "nicht verbunden. "}
+          <a href="/api/offerten/bexio/connect">{conn ? "Neu verbinden" : "Jetzt verbinden"}</a>
+          {result && RESULT[result] ? ` · ${RESULT[result]}` : ""}
+        </p>
+      )}
+      <SettingsEditor initial={await getSettings()} defaults={DEFAULT_SETTINGS} canEdit={user.canManageSettings} />
+    </>
+  );
 }

@@ -1,19 +1,133 @@
+import { randomBytes } from "node:crypto";
+import { sql } from "@/lib/db";
+import { decrypt, encrypt } from "@/lib/platform/crypto";
+
 /**
- * bexio (Konto der Elev8 Software AG) über die REST-API. Der Token kommt aus BEXIO_API_TOKEN.
- * Orbit legt Kontakte und Rechnungen als Entwurf an. Versand und Freigabe bleiben in bexio.
+ * bexio (Konto der Elev8 Software AG) über die REST-API. Orbit legt Kontakte und Rechnungen als Entwurf an.
+ * Versand und Freigabe bleiben in bexio.
+ *
+ * Anmeldung: OpenID Connect (Authorization Code mit offline_access). Das Refresh-Token liegt verschlüsselt in
+ * bexio_connection, der Zugang wird bei Bedarf selbst erneuert, und ein Hintergrundjob erneuert ihn zusätzlich
+ * wöchentlich (bexio schliesst die Sitzung, wenn ein Jahr lang nichts erneuert wird).
+ * Variablen: BEXIO_CLIENT_ID, BEXIO_CLIENT_SECRET (Entwicklerportal, App mit Redirect-URI AUTH_URL + /api/offerten/bexio/callback).
+ * BEXIO_API_TOKEN (Personal Access Token, höchstens 60 Tage gültig) gilt nur noch als Notlösung zum Testen.
  */
-
 const BASE = "https://api.bexio.com";
+const AUTH = "https://auth.bexio.com/realms/bexio/protocol/openid-connect";
+const SCOPES = ["openid", "offline_access", "contact_edit", "kb_invoice_edit"];
+export const BEXIO_COOKIE = "orbit_bexio_oauth";
 
-export const bexioConfigured = () => Boolean(process.env.BEXIO_API_TOKEN?.trim());
+const clientId = () => process.env.BEXIO_CLIENT_ID?.trim() ?? "";
+const clientSecret = () => process.env.BEXIO_CLIENT_SECRET?.trim() ?? "";
+export const bexioOauthConfigured = () => Boolean(clientId() && clientSecret());
+export const bexioRedirectUri = () => `${(process.env.AUTH_URL || "").replace(/\/+$/, "")}/api/offerten/bexio/callback`;
 
-async function bexio<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: init.method ?? "GET",
-    headers: { Authorization: `Bearer ${process.env.BEXIO_API_TOKEN}`, Accept: "application/json", "Content-Type": "application/json" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+type Connection = { refresh_token: string; access_token: string | null; access_expires_at: Date | null; connected_by: string | null; refreshed_at: Date };
+
+export async function bexioConnection(): Promise<{ connectedBy: string | null; refreshedAt: Date } | null> {
+  const [row] = await sql<Connection[]>`SELECT refresh_token, access_token, access_expires_at, connected_by, refreshed_at FROM bexio_connection WHERE id = 1`.catch(() => []);
+  return row ? { connectedBy: row.connected_by, refreshedAt: row.refreshed_at } : null;
+}
+
+/** Ist bexio verbunden (per Anmeldung oder, zum Testen, per Token)? */
+export async function bexioConfigured(): Promise<boolean> {
+  if (process.env.BEXIO_API_TOKEN?.trim()) return true;
+  return bexioOauthConfigured() && Boolean(await bexioConnection());
+}
+
+export function loginUrl(): { url: string; cookie: string } {
+  const state = randomBytes(18).toString("base64url");
+  const q = new URLSearchParams({
+    client_id: clientId(),
+    redirect_uri: bexioRedirectUri(),
+    response_type: "code",
+    scope: SCOPES.join(" "),
+    state
+  });
+  return { url: `${AUTH}/auth?${q}`, cookie: encrypt(JSON.stringify({ state, at: Date.now() })) };
+}
+
+export function readCookie(raw: string | undefined): { state: string } | null {
+  try {
+    const v = JSON.parse(decrypt(raw ?? ""));
+    return Date.now() - v.at < 600_000 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+type TokenResponse = { access_token: string; refresh_token?: string; expires_in?: number; scope?: string };
+
+async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
+  const res = await fetch(`${AUTH}/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ client_id: clientId(), client_secret: clientSecret(), ...params }),
     signal: AbortSignal.timeout(20_000)
   });
+  if (!res.ok) throw new Error(`bexio-Anmeldung ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return (await res.json()) as TokenResponse;
+}
+
+/** Tauscht den Code aus der Anmeldung gegen Tokens und speichert sie. */
+export async function connectBexio(code: string, by: string): Promise<void> {
+  const t = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: bexioRedirectUri() });
+  if (!t.refresh_token) throw new Error("bexio hat kein Refresh-Token geliefert (Scope offline_access in der App aktiv?)");
+  const expires = new Date(Date.now() + (t.expires_in ?? 300) * 1000);
+  await sql`INSERT INTO bexio_connection (id, refresh_token, access_token, access_expires_at, scope, connected_by, connected_at, refreshed_at, last_error)
+    VALUES (1, ${encrypt(t.refresh_token)}, ${encrypt(t.access_token)}, ${expires}, ${t.scope ?? null}, ${by}, now(), now(), NULL)
+    ON CONFLICT (id) DO UPDATE SET refresh_token = EXCLUDED.refresh_token, access_token = EXCLUDED.access_token, access_expires_at = EXCLUDED.access_expires_at,
+      scope = EXCLUDED.scope, connected_by = EXCLUDED.connected_by, connected_at = now(), refreshed_at = now(), last_error = NULL`;
+}
+
+/**
+ * Gültiger Zugang. Das Refresh-Token wechselt bei jeder Erneuerung, darum läuft sie unter einer Zeilensperre,
+ * damit zwei gleichzeitige Aufrufe nicht dasselbe Token verbrauchen.
+ */
+async function accessToken(force = false): Promise<string> {
+  const pat = process.env.BEXIO_API_TOKEN?.trim();
+  if (!bexioOauthConfigured()) {
+    if (pat) return pat;
+    throw new Error("bexio nicht verbunden (BEXIO_CLIENT_ID und BEXIO_CLIENT_SECRET fehlen)");
+  }
+  return sql.begin(async (tx) => {
+    const [row] = await tx<Connection[]>`SELECT refresh_token, access_token, access_expires_at, connected_by, refreshed_at FROM bexio_connection WHERE id = 1 FOR UPDATE`;
+    if (!row) {
+      if (pat) return pat;
+      throw new Error("bexio nicht verbunden: in Orbit unter /api/offerten/bexio/connect anmelden");
+    }
+    if (!force && row.access_token && row.access_expires_at && row.access_expires_at.getTime() - Date.now() > 60_000) return decrypt(row.access_token);
+    try {
+      const t = await tokenRequest({ grant_type: "refresh_token", refresh_token: decrypt(row.refresh_token) });
+      const expires = new Date(Date.now() + (t.expires_in ?? 300) * 1000);
+      await tx`UPDATE bexio_connection SET access_token = ${encrypt(t.access_token)}, access_expires_at = ${expires},
+        refresh_token = ${t.refresh_token ? encrypt(t.refresh_token) : row.refresh_token}, refreshed_at = now(), last_error = NULL WHERE id = 1`;
+      return t.access_token;
+    } catch (err) {
+      await sql`UPDATE bexio_connection SET last_error = ${err instanceof Error ? err.message : String(err)} WHERE id = 1`.catch(() => {});
+      throw err;
+    }
+  });
+}
+
+/** Hintergrundjob: erneuert den Zugang, damit die Sitzung bei bexio nie ausläuft. */
+export async function keepBexioAlive(): Promise<void> {
+  if (!bexioOauthConfigured()) return;
+  const c = await bexioConnection();
+  if (!c || Date.now() - c.refreshedAt.getTime() < 6 * 86_400_000) return;
+  await accessToken(true);
+}
+
+async function bexio<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
+  const call = async (token: string) =>
+    fetch(`${BASE}${path}`, {
+      method: init.method ?? "GET",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: AbortSignal.timeout(20_000)
+    });
+  let res = await call(await accessToken());
+  if (res.status === 401 && bexioOauthConfigured()) res = await call(await accessToken(true));
   if (!res.ok) throw new Error(`bexio ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return (await res.json()) as T;
 }

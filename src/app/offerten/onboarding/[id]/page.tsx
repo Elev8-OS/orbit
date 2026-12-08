@@ -60,7 +60,7 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
           status={onboarding.status}
           legacy={onboarding.steps.length === 0}
           invoice={{
-            enabled: bexioConfigured() && Boolean(quote && onboardingFee(quote)),
+            enabled: (await bexioConfigured()) && Boolean(quote && onboardingFee(quote)),
             number: onboarding.invoice?.number ?? null,
             url: onboarding.invoice?.url ?? null,
             error: onboarding.invoiceError
