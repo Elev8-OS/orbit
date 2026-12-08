@@ -184,6 +184,12 @@ export async function findOrCreateContact(p: BillingParty): Promise<{ id: number
   return { id: created.id, created: true };
 }
 
+/** Rechnungssprache in bexio ("de" oder "en"), über das Kürzel aus /2.0/language. */
+async function languageId(lang: string): Promise<number | null> {
+  const list = await bexio<{ id: number; name?: string; iso_639_one?: string }[]>("/2.0/language").catch(() => []);
+  return list.find((l) => (l.iso_639_one ?? "").toLowerCase() === lang)?.id ?? null;
+}
+
 async function currencyId(code: string): Promise<number | null> {
   const list = await bexio<{ id: number; name: string }[]>("/3.0/currencies").catch(() => []);
   return list.find((c) => c.name.toUpperCase() === code.toUpperCase())?.id ?? null;
@@ -216,11 +222,13 @@ export type InvoiceInput = {
   reference: string;
   /** Hinweis im Fusstext der Rechnung (z.B. Reverse Charge) */
   note?: string;
+  /** Sprache der Rechnung in bexio: "de" oder "en" */
+  language?: "de" | "en";
 };
 
 /** Legt die Rechnung als Entwurf an. */
 export async function createInvoice(i: InvoiceInput): Promise<{ id: number; number: string; total: string }> {
-  const [user, currency, tax] = await Promise.all([me(), currencyId(i.currency), taxId(i.swiss)]);
+  const [user, currency, tax, language] = await Promise.all([me(), currencyId(i.currency), taxId(i.swiss), i.language ? languageId(i.language) : Promise.resolve(null)]);
   const res = await bexio<{ id: number; document_nr: string; total: string }>("/2.0/kb_invoice", {
     method: "POST",
     body: {
@@ -230,6 +238,7 @@ export async function createInvoice(i: InvoiceInput): Promise<{ id: number; numb
       mwst_type: i.swiss ? 1 : 2,
       mwst_is_net: true,
       ...(currency ? { currency_id: currency } : {}),
+      ...(language ? { language_id: language } : {}),
       api_reference: i.reference,
       ...(i.note ? { footer: i.note } : {}),
       positions: i.positions.map((p) => ({

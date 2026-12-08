@@ -64,6 +64,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
       positions: [{ text: fee.text || "Onboarding", amount: 1, unitPrice: fee.net }],
       swiss: country === "CH",
       note: taxNote,
+      language: lang,
       reference: `orbit:${quote.number}`
     });
     const url = bexio.invoiceUrl(invoice.id);
