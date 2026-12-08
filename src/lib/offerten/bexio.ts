@@ -195,14 +195,14 @@ const label = (t: Tax) => `${t.code ?? ""} ${t.display_name ?? t.name ?? ""}`.tr
 
 /** Steuersatz aus den aktiven Umsatzsteuern des Kontos: CH Normalsatz 8.1 %, sonst ein 0-%-Satz (Ausland / Reverse Charge). */
 async function taxId(swiss: boolean): Promise<number> {
-  const taxes = await bexio<Tax[]>("/3.0/taxes?scope=active&types=sales_tax");
+  const taxes = await bexio<Tax[]>("/3.0/taxes?scope=active");
   const pick = swiss
     ? taxes.find((t) => Math.abs(rate(t) - 8.1) < 0.01)
     : (() => {
         const zero = taxes.filter((t) => rate(t) === 0);
         return zero.find((t) => /export|ausland|ausserhalb|dienstleistung|ue77|ue\b|bezug|reverse/i.test(label(t))) ?? zero[0];
       })();
-  if (!pick) throw new Error(`bexio: kein passender Steuersatz (${swiss ? "8.1 %" : "0 %"}) im Konto. Vorhanden: ${taxes.map((t) => `${label(t)} ${rate(t)}%`).join("; ").slice(0, 200)}`);
+  if (!pick) throw new Error(`bexio: kein passender Steuersatz (${swiss ? "8.1 %" : "0 %"}) im Konto. Vorhanden: ${taxes.map((t) => `#${t.id} ${t.type ?? ""} ${rate(t)}%`).join("; ").slice(0, 300)}`);
   return pick.id;
 }
 
