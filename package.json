@@ -12,7 +12,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.mjs",
-    "apps:check": "node scripts/check-apps.mjs"
+    "apps:check": "node scripts/check-apps.mjs",
+    "handbook:pdf": "tsx scripts/handbook-pdf.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

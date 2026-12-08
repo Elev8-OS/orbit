@@ -30,6 +30,7 @@ export default async function OffertenLayout({ children }: { children: React.Rea
             group={t("appName")}
             items={[
               { href: "/offerten", label: t("nav.overview"), icon: "offers" },
+              { href: "/offerten/handbuch", label: t("nav.handbook"), icon: "handbook" },
               { href: "/offerten/einstellungen", label: t("nav.settings"), icon: "settings" }
             ]}
           />

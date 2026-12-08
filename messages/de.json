@@ -96,6 +96,7 @@
     "appName": "Offerten",
     "back": "Zurück zu Orbit",
     "nav": {
+      "handbook": "Handbuch",
       "overview": "Übersicht",
       "settings": "Preise & Einstellungen",
       "settingsShort": "Preise"

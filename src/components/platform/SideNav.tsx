@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Building2, CalendarCheck, CalendarDays, Columns3, FileText, Gavel, History, ListChecks, MessageSquareText, Ruler, ScanLine, Settings, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, CalendarCheck, CalendarDays, Columns3, FileText, Gavel, History, ListChecks, MessageSquareText, Ruler, ScanLine, Settings, type LucideIcon } from "lucide-react";
 import "./side-nav.css";
 
 /** Icons der Seitenleiste; neue Module ergänzen hier ihre Einträge. */
@@ -10,6 +10,7 @@ const ICONS: Record<string, LucideIcon> = {
   pipeline: Columns3,
   offers: FileText,
   settings: Settings,
+  handbook: BookOpen,
   events: CalendarDays,
   scan: ScanLine,
   history: History,
