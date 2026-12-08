@@ -58,6 +58,9 @@ export type Onboarding = {
   steps: OnboardingStep[];
   status: "open" | "live";
   liveAt: string | null;
+  /** Rechnung über die Onboarding Fee in bexio */
+  invoice: { id: string; number: string; url: string; at: string | null } | null;
+  invoiceError: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -82,6 +85,8 @@ function toOnboarding(r: Row): Onboarding {
     steps: (r.steps as OnboardingStep[]) ?? [],
     status: (r.status as Onboarding["status"]) ?? "open",
     liveAt: iso(r.live_at),
+    invoice: r.bexio_invoice_id ? { id: r.bexio_invoice_id as string, number: (r.bexio_invoice_nr as string) ?? "", url: (r.bexio_invoice_url as string) ?? "", at: iso(r.bexio_invoiced_at) } : null,
+    invoiceError: r.bexio_error && r.bexio_error !== "in Arbeit" ? (r.bexio_error as string) : null,
     createdAt: iso(r.created_at)!,
     updatedAt: iso(r.updated_at)!
   };

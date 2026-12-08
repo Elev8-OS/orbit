@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, ExternalLink, Mail, Rocket, RotateCcw, Sparkles } from "lucide-react";
+import { Copy, ExternalLink, FileText, Mail, Rocket, RotateCcw, Sparkles } from "lucide-react";
 
 /** Aktionen des Teams auf der Onboarding-Seite: Link für den Kunden kopieren, live markieren, wieder öffnen. */
 export function OnboardingTeamActions({
@@ -10,6 +10,7 @@ export function OnboardingTeamActions({
   status: initial,
   step,
   legacy,
+  invoice,
   labels
 }: {
   id: string;
@@ -19,7 +20,9 @@ export function OnboardingTeamActions({
   step: { phase: string; isLast: boolean; sent: boolean; first: boolean; final: boolean } | null;
   /** Onboarding aus der Zeit vor den drei Schritten */
   legacy: boolean;
-  labels: { convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  /** bexio-Rechnung über die Onboarding Fee: ob möglich, und was schon besteht */
+  invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null };
+  labels: { invoiceCreate: string; invoiceOpen: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
@@ -43,6 +46,20 @@ export function OnboardingTeamActions({
       setInfo(labels.generated);
       window.location.reload();
     } else setError(true);
+  };
+
+  const [bill, setBill] = useState(invoice);
+  const createInvoice = async () => {
+    setBusy(true);
+    setError(false);
+    const res = await fetch(`/api/offerten/onboarding/${id}/invoice`, { method: "POST" }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) {
+      const data = (await res.json()) as { number: string; url: string };
+      setBill({ enabled: true, number: data.number, url: data.url, error: null });
+    } else {
+      setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
+    }
   };
 
   const convert = async () => {
@@ -101,6 +118,18 @@ export function OnboardingTeamActions({
           <RotateCcw size={16} aria-hidden="true" /> {labels.reopen}
         </button>
       )}
+      {bill.url ? (
+        <a className="button-secondary" href={bill.url} target="_blank" rel="noreferrer">
+          <ExternalLink size={16} aria-hidden="true" /> {labels.invoiceOpen} {bill.number}
+        </a>
+      ) : (
+        bill.enabled && (
+          <button type="button" className="button-secondary" disabled={busy} onClick={createInvoice}>
+            <FileText size={16} aria-hidden="true" /> {labels.invoiceCreate}
+          </button>
+        )
+      )}
+      {bill.error && <p className="form-error" style={{ flexBasis: "100%" }}>{bill.error}</p>}
       {legacy && (
         <div style={{ flexBasis: "100%" }}>
           <button type="button" className="button-yellow" disabled={busy} onClick={convert}>

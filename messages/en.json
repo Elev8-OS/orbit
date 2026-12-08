@@ -316,6 +316,8 @@
         "onboarding_send_failed": "Onboarding checklist could not be sent",
         "onboarding_converted": "Onboarding switched to dynamic checklists",
         "ghl_fields_filled": "GHL fields filled from the call",
+        "bexio_invoice": "bexio invoice (onboarding fee) created",
+        "bexio_invoice_failed": "bexio invoice failed",
         "onboarding_live": "Onboarding completed: live",
         "onboarding_reopened": "Onboarding reopened"
       },
@@ -543,6 +545,8 @@
       "convertHint": "Start stays, with what we know from the demo call and the booking link. Setup and fine-tuning are created after the calls. Only possible while nothing there is done.",
       "advance": "Call done: create the next checklist",
       "sendFinal": "Send minutes to customer",
+      "invoiceCreate": "Create invoice in bexio",
+      "invoiceOpen": "Invoice in bexio",
       "advanceLast": "Close the last call",
       "advanceHint": "Optional. Without notes Orbit uses the latest Fireflies call with the customer. The next checklist is built from the protocol and the current status.",
       "notes": "Call notes (optional)",

@@ -1,4 +1,5 @@
 import * as ghl from "./ghl";
+import { invoiceOnboardingFee } from "./onboarding-invoice";
 import { z } from "zod";
 import { renderEmail } from "@/lib/mail/layout";
 import { mailConfigured, sendMail } from "@/lib/mail/send";
@@ -222,7 +223,8 @@ export async function advanceOnboarding(
     if (settings.onboarding?.autoSend) sent = await sendChecklist(saved.id, opts.actor);
     else await notifyOwnerForReview(saved, next, quote);
   } else if (protocol) {
-    // Letzter Call: nur das Protokoll geht an den Kunden
+    // Letzter Call: Rechnung über die Onboarding Fee in bexio (Entwurf), und nur das Protokoll geht an den Kunden
+    await invoiceOnboardingFee(saved.id, opts.actor).catch((e) => console.error("bexio:", e));
     if (settings.onboarding?.autoSend) sent = await sendChecklist(saved.id, opts.actor);
     else await notifyOwnerForReview(saved, "golive", quote, true);
   }

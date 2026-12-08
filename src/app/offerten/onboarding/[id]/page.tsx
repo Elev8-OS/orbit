@@ -6,6 +6,8 @@ import { getOnboarding, withLinks } from "@/lib/offerten/onboarding";
 import { publicTexts } from "@/lib/offerten/public-texts";
 import { formatDate } from "@/lib/offerten/quote";
 import { getQuote } from "@/lib/offerten/store";
+import { bexioConfigured } from "@/lib/offerten/bexio";
+import { onboardingFee } from "@/lib/offerten/onboarding-invoice";
 import { OnboardingTeamActions } from "@/components/offerten/OnboardingTeamActions";
 import { OnboardingChecklist } from "@/components/offerten/public/OnboardingChecklist";
 import "@/components/offerten/public/public.css";
@@ -57,6 +59,12 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
           customerPath={`/onboarding/${onboarding.token}`}
           status={onboarding.status}
           legacy={onboarding.steps.length === 0}
+          invoice={{
+            enabled: bexioConfigured() && Boolean(quote && onboardingFee(quote)),
+            number: onboarding.invoice?.number ?? null,
+            url: onboarding.invoice?.url ?? null,
+            error: onboarding.invoiceError
+          }}
           step={(() => {
             const idx = onboarding.steps.findIndex((s) => s.status === "open");
             const open = idx >= 0 ? onboarding.steps[idx] : null;
@@ -73,6 +81,8 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             notes: t("notes"),
             send: t("send"),
             sendFinal: t("sendFinal"),
+            invoiceCreate: t("invoiceCreate"),
+            invoiceOpen: t("invoiceOpen"),
             sent: t("sent"),
             generated: t("generated"),
             copyLink: t("copyLink"),
