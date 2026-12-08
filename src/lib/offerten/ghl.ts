@@ -150,14 +150,14 @@ export async function searchContacts(q: string): Promise<GhlContact[]> {
 
 // ── Benutzerdefinierte Felder (über den fieldKey aufgelöst, damit IDs nicht im Code stehen) ──
 
-let fieldCache: { at: number; byKey: Map<string, { id: string; dataType: string; name: string }> } | null = null;
+let fieldCache: { at: number; byKey: Map<string, { id: string; dataType: string; name: string; options: string[] }> } | null = null;
 
 async function customFields() {
   if (fieldCache && Date.now() - fieldCache.at < 10 * 60_000) return fieldCache.byKey;
-  const data = await ghl<{ customFields: { id: string; fieldKey: string; dataType: string; name?: string }[] }>(
+  const data = await ghl<{ customFields: { id: string; fieldKey: string; dataType: string; name?: string; picklistOptions?: string[] }[] }>(
     `/locations/${locationId()}/customFields?model=all`
   );
-  const byKey = new Map(data.customFields.map((f) => [f.fieldKey, { id: f.id, dataType: f.dataType, name: f.name ?? f.fieldKey }]));
+  const byKey = new Map(data.customFields.map((f) => [f.fieldKey, { id: f.id, dataType: f.dataType, name: f.name ?? f.fieldKey, options: f.picklistOptions ?? [] }]));
   fieldCache = { at: Date.now(), byKey };
   return byKey;
 }
@@ -318,11 +318,15 @@ export async function setContactField(contactId: string, fieldKey: string, value
 }
 
 /**
- * Füllt Textfelder am Kontakt, aber nur dort, wo noch nichts steht: Werte aus Formularen, Bots oder
- * von Hand werden nie überschrieben. Felder, die es nicht gibt oder die keine Textfelder sind, werden übersprungen.
- * Gibt die Keys zurück, die gesetzt wurden.
+ * Setzt Felder am Kontakt (Text, Großer Text, Einzelauswahl mit bekanntem Wert). Standard: nur leere Felder,
+ * damit Angaben aus Formularen oder von Hand bleiben. Mit overwrite gewinnt der neue Wert (genauere Angaben
+ * aus dem Call). Fehlende oder andersartige Felder werden übersprungen. Gibt die gesetzten Keys zurück.
  */
-export async function fillEmptyContactFields(contactId: string, values: Record<string, string | null | undefined>): Promise<string[]> {
+export async function setContactFields(
+  contactId: string,
+  values: Record<string, string | null | undefined>,
+  opts: { overwrite?: boolean } = {}
+): Promise<string[]> {
   const contact = await getContact(contactId);
   if (!contact) return [];
   const fields = await customFields();
@@ -331,9 +335,11 @@ export async function fillEmptyContactFields(contactId: string, values: Record<s
   for (const [key, raw] of Object.entries(values)) {
     const value = raw?.trim();
     const field = fields.get(key);
-    if (!value || !field || !["TEXT", "LARGE_TEXT"].includes(field.dataType)) continue;
+    if (!value || !field) continue;
+    if (field.dataType === "SINGLE_OPTIONS" ? !field.options.includes(value) : !["TEXT", "LARGE_TEXT"].includes(field.dataType)) continue;
     const current = contact.custom[field.id];
-    if (current != null && String(Array.isArray(current) ? current.join("") : current).trim() !== "") continue;
+    const has = current != null && String(Array.isArray(current) ? current.join("") : current).trim() !== "";
+    if (has && (!opts.overwrite || String(current).trim() === value)) continue;
     updates.push({ id: field.id, field_value: value });
     set.push(key);
   }

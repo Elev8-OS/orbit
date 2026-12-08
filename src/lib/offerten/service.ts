@@ -418,15 +418,19 @@ export async function processMeeting(meetingId: string): Promise<void> {
       actor: "Fireflies"
     });
     const quote = await ensureGhlForQuote(draft, "Orbit");
-    // Was wir aus dem Call wissen, in leere GHL-Felder übernehmen (nichts überschreiben)
+    // Angaben aus dem Call sind genauer als die aus dem Lead-Formular: sie überschreiben die GHL-Felder
     if (quote.ghlContactId) {
       const filled = await ghl
-        .fillEmptyContactFields(quote.ghlContactId, {
-          "contact.lead_einheiten": analysis.units ? String(analysis.units) : null,
-          "contact.lead_aktuelle_tools": analysis.currentSystem,
-          "contact.lead_region": analysis.country,
-          "contact.lead_zeitrahmen": analysis.startDate
-        })
+        .setContactFields(
+          quote.ghlContactId,
+          {
+            "contact.lead_einheiten": analysis.units ? String(analysis.units) : null,
+            "contact.lead_aktuelle_tools": analysis.currentSystem,
+            "contact.lead_region": analysis.country,
+            "contact.lead_zeitrahmen": analysis.startDate
+          },
+          { overwrite: true }
+        )
         .catch((err) => {
           console.error("Offerten: GHL-Felder nicht befüllt:", err);
           return [] as string[];

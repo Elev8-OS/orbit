@@ -81,6 +81,10 @@ async function syncAcceptanceToGhl(q: Quote, onboarding: Onboarding): Promise<Re
   } catch (err) {
     steps.note = String(err);
   }
+  await ghl.setContactFields(q.ghlContactId, { "contact.onboarding_status": "Not Started" }, { overwrite: true }).then(
+    (set) => (steps.status = set.length ? "Not Started" : "unchanged"),
+    (err) => (steps.status = String(err))
+  );
   try {
     await ghl.addTags(q.ghlContactId, [ONBOARDING_TAG]);
     steps.tag = true;

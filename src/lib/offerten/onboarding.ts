@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import * as ghl from "./ghl";
 import type { Lang } from "./quote";
 import type { OnboardingTemplateItem, QuoteSettings } from "./settings-shared";
 import type { Quote } from "./store";
@@ -264,7 +265,11 @@ export async function setOnboardingStatus(id: string, status: Onboarding["status
   const [row] = await sql<Row[]>`
     UPDATE onboardings SET status = ${status}, live_at = ${status === "live" ? new Date().toISOString() : null}, updated_at = now()
     WHERE id = ${id} RETURNING *`;
-  return row ? toOnboarding(row) : null;
+  const result = row ? toOnboarding(row) : null;
+  if (result?.ghlContactId && status === "live") {
+    await ghl.setContactFields(result.ghlContactId, { "contact.onboarding_status": "Live" }, { overwrite: true }).catch((e) => console.error("GHL onboarding_status:", e));
+  }
+  return result;
 }
 
 export async function saveChecklist(id: string, items: OnboardingItem[], steps: OnboardingStep[]): Promise<Onboarding | null> {

@@ -1,3 +1,4 @@
+import * as ghl from "./ghl";
 import { z } from "zod";
 import { renderEmail } from "@/lib/mail/layout";
 import { mailConfigured, sendMail } from "@/lib/mail/send";
@@ -202,6 +203,10 @@ export async function advanceOnboarding(
   });
   const saved = await saveChecklist(onboarding.id, [...onboarding.items, ...chosen], steps);
   if (!saved) return { ok: false, error: "not_found" };
+  if (onboarding.ghlContactId && next) {
+    // Stand im GHL-Kontakt: Call 1 erledigt → Datenübernahme, Call 2 erledigt → Schulung
+    await ghl.setContactFields(onboarding.ghlContactId, { "contact.onboarding_status": next === "setup" ? "Data Import" : "Training" }, { overwrite: true }).catch((e) => console.error("GHL onboarding_status:", e));
+  }
   if (quote) {
     await logEvent(quote.id, opts.actor, "onboarding_step", {
       completed: onboarding.steps[idx].phase,
