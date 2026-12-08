@@ -350,6 +350,26 @@
         "linkHint": "Annahmeseite ansehen"
       }
     },
+    "invoiceDialog": {
+      "title": "Rechnung erstellen",
+      "loading": "Positionen werden geladen …",
+      "hint": "Positionen aus der Offerte, netto nach Rabatt. Hier kannst du Text, Menge und Preis anpassen oder Positionen ergänzen, zum Beispiel für Rabatt (negativer Preis) oder Zusatzkosten.",
+      "text": "Text",
+      "amount": "Menge",
+      "unitPrice": "Preis netto",
+      "add": "Position hinzufügen",
+      "remove": "Position entfernen",
+      "total": "Total netto",
+      "vatSwiss": "Dazu kommen 8.1 % MwSt (Kunde in der Schweiz).",
+      "vatReverse": "Ohne MwSt, mit Hinweis auf Reverse Charge (Kunde im Ausland).",
+      "vatNone": "Ohne MwSt (Kunde im Ausland).",
+      "create": "Rechnung in bexio erstellen",
+      "creating": "Wird erstellt …",
+      "cancel": "Abbrechen",
+      "close": "Schliessen",
+      "invalid": "Bitte bei jeder Position Text, Menge grösser 0 und einen Preis angeben.",
+      "failed": "Das hat nicht geklappt. Bitte noch einmal versuchen."
+    },
     "sendDialog": {
       "bcc": "Blindkopie an",
       "invoiceTitle": "Rechnung {number} senden",

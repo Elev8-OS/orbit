@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { InvoiceCreateDialog } from "./InvoiceCreateDialog";
 import { InvoiceSendDialog } from "./InvoiceSendDialog";
 import { Copy, ExternalLink, FileText, Mail, Rocket, RotateCcw, Send, Sparkles } from "lucide-react";
 
@@ -54,19 +55,6 @@ export function OnboardingTeamActions({
   };
 
   const [bill, setBill] = useState(invoice);
-  const createInvoice = async () => {
-    setBusy(true);
-    setError(false);
-    const res = await fetch(`/api/offerten/onboarding/${id}/invoice`, { method: "POST" }).catch(() => null);
-    setBusy(false);
-    if (res?.ok) {
-      const data = (await res.json()) as { number: string; url: string };
-      setBill({ ...bill, enabled: true, number: data.number, url: data.url, error: null, sentTo: null });
-    } else {
-      setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
-    }
-  };
-
   const resetInvoice = async () => {
     if (!window.confirm(labels.invoiceResetConfirm)) return;
     setBusy(true);
@@ -77,6 +65,7 @@ export function OnboardingTeamActions({
   };
 
   const [sendOpen, setSendOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const convert = async () => {
     setBusy(true);
@@ -140,7 +129,7 @@ export function OnboardingTeamActions({
         </a>
       ) : (
         bill.enabled && (
-          <button type="button" className="button-secondary" disabled={busy} onClick={createInvoice}>
+          <button type="button" className="button-secondary" disabled={busy} onClick={() => setCreateOpen(true)}>
             <FileText size={16} aria-hidden="true" /> {labels.invoiceCreate}
           </button>
         )
@@ -190,6 +179,15 @@ export function OnboardingTeamActions({
       )}
       {info && <p className="of-muted of-small">{info}</p>}
       {error && <p className="form-error">{labels.failed}</p>}
+      <InvoiceCreateDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onboardingId={id}
+        onCreated={(inv) => {
+          setCreateOpen(false);
+          setBill({ ...bill, enabled: true, number: inv.number, url: inv.url, error: null, sentTo: null, paidLabel: null });
+        }}
+      />
       <InvoiceSendDialog
         open={sendOpen}
         onClose={() => setSendOpen(false)}

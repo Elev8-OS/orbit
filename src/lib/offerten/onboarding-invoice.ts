@@ -20,13 +20,36 @@ export function onboardingFee(quote: Quote): { net: number; text: string } | nul
 /** Sprache der Rechnung und der Mail: DE/AT/CH/LI deutsch, sonst englisch. */
 export const invoiceLang = (country: string): "de" | "en" => (["DE", "AT", "CH", "LI"].includes(country.toUpperCase()) ? "de" : "en");
 
+export type InvoicePosition = { text: string; amount: number; unitPrice: number };
+
+/** Vorschlag für die Positionen: eine pro Onboarding-Zeile der Offerte, Preis netto nach Rabatt. */
+export function defaultPositions(quote: Quote): InvoicePosition[] {
+  return quote.lines
+    .filter((l) => l.id.startsWith("onboarding-"))
+    .map((l) => ({
+      text: [l.title, l.detail].filter(Boolean).join(": "),
+      amount: l.qty,
+      unitPrice: Math.round(l.unitPrice * (1 - (l.discountPercent || 0) / 100) * 100) / 100
+    }))
+    .filter((p) => p.amount > 0);
+}
+
+export async function invoiceDraft(onboardingId: string): Promise<{ ok: true; currency: string; country: string; swiss: boolean; reverse: boolean; positions: InvoicePosition[] } | { ok: false; error: string }> {
+  const o = await getOnboarding(onboardingId);
+  if (!o) return { ok: false, error: "Onboarding nicht gefunden" };
+  const quote = await getQuote(o.quoteId);
+  if (!quote) return { ok: false, error: "Offerte nicht gefunden" };
+  const country = (quote.acceptance?.country || quote.recipient.country || "").toUpperCase();
+  return { ok: true, currency: quote.currency, country, swiss: country === "CH", reverse: isReverseCharge(country, await getSettings()), positions: defaultPositions(quote) };
+}
+
 export type InvoiceResult = { ok: true; number: string; url: string } | { ok: false; error: string };
 
 /**
  * Rechnung über die Onboarding Fee in bexio (Entwurf) mit Kontakt, danach Nummer und Link in GHL.
  * Läuft einmal pro Onboarding. Versand bleibt manuell in bexio.
  */
-export async function invoiceOnboardingFee(onboardingId: string, actor: string): Promise<InvoiceResult> {
+export async function invoiceOnboardingFee(onboardingId: string, actor: string, custom?: InvoicePosition[]): Promise<InvoiceResult> {
   if (!(await bexio.bexioConfigured())) return { ok: false, error: "bexio nicht konfiguriert" };
   const onboarding = await getOnboarding(onboardingId);
   if (!onboarding) return { ok: false, error: "Onboarding nicht gefunden" };
@@ -34,7 +57,9 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
   const quote = await getQuote(onboarding.quoteId);
   if (!quote) return { ok: false, error: "Offerte nicht gefunden" };
   const fee = onboardingFee(quote);
-  if (!fee) return { ok: false, error: "Keine Onboarding Fee in der Offerte" };
+  const positions = custom?.length ? custom : defaultPositions(quote);
+  if (!positions.length || (!custom?.length && !fee)) return { ok: false, error: "Keine Onboarding Fee in der Offerte" };
+  const net = Math.round(positions.reduce((sum, p) => sum + p.amount * p.unitPrice, 0) * 100) / 100;
 
   // Atomar reservieren, damit zwei Auslöser nicht zwei Rechnungen anlegen
   const claimed = await sql`UPDATE onboardings SET bexio_error = 'in Arbeit', updated_at = now() WHERE id = ${onboarding.id} AND bexio_invoice_id IS NULL AND (bexio_error IS DISTINCT FROM 'in Arbeit' OR updated_at < now() - interval '10 minutes') RETURNING id`;
@@ -65,7 +90,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
       contactId: contact.id,
       currency: quote.currency,
       title: "Onboarding Elev8 Suite",
-      positions: [{ text: fee.text || "Onboarding", amount: 1, unitPrice: fee.net }],
+      positions,
       swiss: country === "CH",
       note: taxNote,
       language: lang,
@@ -74,7 +99,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
     const url = bexio.invoiceUrl(invoice.id);
     await sql`UPDATE onboardings SET bexio_invoice_id = ${String(invoice.id)}, bexio_invoice_nr = ${invoice.number}, bexio_invoice_url = ${url},
       bexio_invoiced_at = now(), bexio_error = NULL WHERE id = ${onboarding.id}`;
-    await logEvent(quote.id, actor, "bexio_invoice", { number: invoice.number, contactCreated: contact.created, net: fee.net, currency: quote.currency });
+    await logEvent(quote.id, actor, "bexio_invoice", { number: invoice.number, contactCreated: contact.created, net, currency: quote.currency });
     await toGhl(onboarding, invoice.number, url);
     return { ok: true, number: invoice.number, url };
   } catch (err) {

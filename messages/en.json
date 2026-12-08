@@ -350,6 +350,26 @@
         "linkHint": "View acceptance page"
       }
     },
+    "invoiceDialog": {
+      "title": "Create invoice",
+      "loading": "Loading positions …",
+      "hint": "Positions from the quote, net after discount. You can change text, quantity and price here or add positions, for example a discount (negative price) or extra costs.",
+      "text": "Text",
+      "amount": "Qty",
+      "unitPrice": "Net price",
+      "add": "Add position",
+      "remove": "Remove position",
+      "total": "Total net",
+      "vatSwiss": "8.1 % VAT is added (customer in Switzerland).",
+      "vatReverse": "No VAT, with a reverse charge note (customer abroad).",
+      "vatNone": "No VAT (customer abroad).",
+      "create": "Create invoice in bexio",
+      "creating": "Creating …",
+      "cancel": "Cancel",
+      "close": "Close",
+      "invalid": "Each position needs a text, a quantity above 0 and a price.",
+      "failed": "That did not work. Please try again."
+    },
     "sendDialog": {
       "bcc": "Bcc",
       "invoiceTitle": "Send invoice {number}",
