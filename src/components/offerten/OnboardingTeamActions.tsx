@@ -134,11 +134,13 @@ export function OnboardingTeamActions({
           </button>
         )
       )}
-      {bill.url && !bill.sentTo && (
+      {bill.url && (
         <>
-          <button type="button" className="button-secondary" disabled={busy} onClick={() => setSendOpen(true)}>
-            <Send size={16} aria-hidden="true" /> {labels.invoiceSend}
-          </button>
+          {!bill.sentTo && (
+            <button type="button" className="button-secondary" disabled={busy} onClick={() => setSendOpen(true)}>
+              <Send size={16} aria-hidden="true" /> {labels.invoiceSend}
+            </button>
+          )}
           <button type="button" className="button-ghost" disabled={busy} onClick={resetInvoice}>
             <RotateCcw size={16} aria-hidden="true" /> {labels.invoiceReset}
           </button>

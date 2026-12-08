@@ -127,10 +127,11 @@ export async function resetOnboardingInvoice(onboardingId: string, actor: string
   const o = await getOnboarding(onboardingId);
   if (!o) return { ok: false, error: "Onboarding nicht gefunden" };
   if (o.invoice) {
-    if (o.invoice.sentAt) return { ok: false, error: "Die Rechnung wurde schon versendet und kann hier nicht mehr zurückgesetzt werden." };
     try {
       const status = await bexio.invoiceStatus(o.invoice.id);
-      if (status !== null) {
+      // Versendete Rechnungen lassen sich in bexio nicht löschen: dort stornieren, dann hier lösen
+      if (status !== null && bexio.paymentState(status) !== "canceled") {
+        if (o.invoice.sentAt) return { ok: false, error: "Die Rechnung wurde schon versendet. Bitte zuerst in bexio stornieren, dann lässt sie sich hier zurücksetzen." };
         if (!bexio.isDraft(status)) return { ok: false, error: "Die Rechnung ist in bexio nicht mehr im Entwurf. Bitte dort stornieren oder löschen." };
         await bexio.deleteInvoice(o.invoice.id);
       }
