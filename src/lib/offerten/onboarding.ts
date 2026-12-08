@@ -271,8 +271,17 @@ export async function setOnboardingStatus(id: string, status: Onboarding["status
     UPDATE onboardings SET status = ${status}, live_at = ${status === "live" ? new Date().toISOString() : null}, updated_at = now()
     WHERE id = ${id} RETURNING *`;
   const result = row ? toOnboarding(row) : null;
-  if (result?.ghlContactId && status === "live") {
-    await ghl.setContactFields(result.ghlContactId, { "contact.onboarding_status": "Live" }, { overwrite: true }).catch((e) => console.error("GHL onboarding_status:", e));
+  if (result?.ghlContactId) {
+    const live = status === "live";
+    if (live) await ghl.setContactFields(result.ghlContactId, { "contact.onboarding_status": "Live" }, { overwrite: true }).catch((e) => console.error("GHL onboarding_status:", e));
+    // Opportunity in die passende Stufe: live = "Onboarded", wieder geöffnet = "Onboarding"
+    const [q] = await sql<{ ghl_opportunity_id: string | null }[]>`SELECT ghl_opportunity_id FROM quotes WHERE id = ${result.quoteId}`.catch(() => []);
+    if (q?.ghl_opportunity_id && ghl.ghlConfigured()) {
+      const stage = live ? process.env.GHL_LIVE_STAGE_NAME || "Onboarded" : process.env.GHL_ONBOARDING_STAGE_NAME || "Onboarding";
+      await ghl.moveOpportunityToStage(q.ghl_opportunity_id, result.ghlContactId, stage).then((r) => {
+        if (!r.ok) console.error("GHL Opportunity-Stufe:", r.note);
+      }).catch((e) => console.error("GHL Opportunity-Stufe:", e));
+    }
   }
   return result;
 }
