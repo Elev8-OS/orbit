@@ -3,6 +3,9 @@ import * as bexio from "./bexio";
 import * as ghl from "./ghl";
 import { getOnboarding, type Onboarding } from "./onboarding";
 import { getQuote, logEvent, type Quote } from "./store";
+import { getSettings } from "./settings";
+import { isReverseCharge } from "./settings-shared";
+import { DOC_LABELS } from "./quote";
 
 /** Onboarding-Position(en) der Offerte: Betrag netto und Text. */
 export function onboardingFee(quote: Quote): { net: number; text: string } | null {
@@ -42,12 +45,20 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
       addressLines: acc?.addressLines?.length ? acc.addressLines : quote.recipient.addressLines,
       country
     });
+    // Reverse Charge: Hinweis im Fusstext der Rechnung, in der Sprache der Offerte, mit der USt-IdNr. des Kunden
+    const reverse = isReverseCharge(country, await getSettings());
+    const labels = DOC_LABELS[quote.language];
+    const vatId = acc?.vatId || quote.recipient.vatId || "";
+    const taxNote = reverse
+      ? [country === "DE" ? labels.reverseCharge : labels.reverseChargeEu, vatId ? `${quote.language === "en" ? "Customer VAT ID" : "USt-IdNr. des Leistungsempfängers"}: ${vatId}` : ""].filter(Boolean).join("\n")
+      : "";
     const invoice = await bexio.createInvoice({
       contactId: contact.id,
       currency: quote.currency,
       title: "Onboarding Elev8 Suite",
       positions: [{ text: fee.text || "Onboarding", amount: 1, unitPrice: fee.net }],
       swiss: country === "CH",
+      note: taxNote,
       reference: `orbit:${quote.number}`
     });
     const url = bexio.invoiceUrl(invoice.id);

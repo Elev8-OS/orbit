@@ -214,6 +214,8 @@ export type InvoiceInput = {
   /** CH: Normalsatz auf netto. Sonst von der Steuer befreit (Ausland, Reverse Charge). */
   swiss: boolean;
   reference: string;
+  /** Hinweis im Fusstext der Rechnung (z.B. Reverse Charge) */
+  note?: string;
 };
 
 /** Legt die Rechnung als Entwurf an. */
@@ -229,6 +231,7 @@ export async function createInvoice(i: InvoiceInput): Promise<{ id: number; numb
       mwst_is_net: true,
       ...(currency ? { currency_id: currency } : {}),
       api_reference: i.reference,
+      ...(i.note ? { footer: i.note } : {}),
       positions: i.positions.map((p) => ({
         type: "KbPositionCustom",
         text: p.text,
