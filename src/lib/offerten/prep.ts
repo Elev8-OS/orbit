@@ -42,6 +42,7 @@ export function parseAppointmentHook(body: unknown): AppointmentHook | null {
 const prepSchema = z.object({
   language: z.enum(["de", "en"]),
   headline: z.string().default(""),
+  notesSummary: z.string().default(""),
   facts: z.array(z.string()).default([]),
   questions: z.array(z.string()).default([]),
   risks: z.array(z.string()).default([]),
@@ -59,13 +60,14 @@ const prepTool = {
     properties: {
       language: { type: "string", enum: ["de", "en"], description: "Sprache für den Interessenten: de bei Deutschland, Österreich, Schweiz, sonst en." },
       headline: { type: "string", description: "Ein Satz: wer ist der Interessent und was will er." },
+      notesSummary: { type: "string", description: "Kurzfassung für ein Notizfeld mit höchstens 190 Zeichen, auf Deutsch, im Telegrammstil ohne ganze Sätze: Firma, Anzahl Einheiten und aktuelles System falls bekannt, Interesse, danach 'Klären:' mit den ein bis zwei wichtigsten offenen Fragen. Beispiel: 'Elevate GmbH, Host, 7 Einheiten, Lodgify. Interesse: Direktbuchung, KI-Support. Klären: Gästemeldung DE, Reinigung.'" },
       facts: { type: "array", items: { type: "string" }, description: "Bekannte Fakten aus den Angaben, je ein kurzer Satz. Nur was dasteht." },
       questions: { type: "array", items: { type: "string" }, description: "Fragen, die im Call zu klären sind, weil Angaben fehlen. Höchstens 6." },
       risks: { type: "array", items: { type: "string" }, description: "Worauf das Team achten sollte, nur wenn aus den Angaben erkennbar. Sonst leer." },
       prospectIntro: { type: "string", description: "Ein bis zwei Sätze an den Interessenten: worum es im Call geht, in seiner Sprache, ohne Preise." },
       prospectAgenda: { type: "array", items: { type: "string" }, description: "Drei bis fünf kurze Punkte, was wir im Call anschauen, abgeleitet aus seinen eigenen Angaben." }
     },
-    required: ["language", "headline", "facts", "questions", "risks", "prospectIntro", "prospectAgenda"]
+    required: ["language", "headline", "notesSummary", "facts", "questions", "risks", "prospectIntro", "prospectAgenda"]
   }
 } as const;
 
@@ -91,16 +93,11 @@ Regeln:
   return prepSchema.parse(await callClaudeTool({ system, user, tool: prepTool as never, maxTokens: 1800 }));
 }
 
-/** Kurzfassung für das Notizfeld des Termins (GHL fasst dort nur rund 255 Zeichen): Kernaussage, dann so viele Fragen wie passen. */
+/** Kurzfassung für das Notizfeld des Termins (GHL fasst dort nur rund 255 Zeichen). */
 function compactPrep(p: Prep, budget: number): string {
   const cut = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, Math.max(0, max - 1)).trimEnd()}…`);
-  let out = `${ghl.APPOINTMENT_MARKER} ${cut(p.headline.trim(), Math.max(60, Math.min(160, budget - ghl.APPOINTMENT_MARKER.length - 1)))}`;
-  for (const q of p.questions) {
-    const line = `\n- ${q.trim()}`;
-    if (out.length + line.length > budget - 1) break;
-    out += line;
-  }
-  return out;
+  const body = (p.notesSummary || p.headline).replace(/\s+/g, " ").trim();
+  return cut(`${ghl.APPOINTMENT_MARKER} ${body}`, budget);
 }
 
 function prospectText(p: Prep): string {
