@@ -6,6 +6,7 @@ import { getQuote, logEvent, type Quote } from "./store";
 import { getSettings } from "./settings";
 import { isReverseCharge } from "./settings-shared";
 import { DOC_LABELS } from "./quote";
+import { sendQuoteMail } from "./mailer";
 
 /** Onboarding-Position(en) der Offerte: Betrag netto und Text. */
 export function onboardingFee(quote: Quote): { net: number; text: string } | null {
@@ -15,6 +16,9 @@ export function onboardingFee(quote: Quote): { net: number; text: string } | nul
   const text = lines.map((l) => [l.title, l.detail].filter(Boolean).join(": ")).join("\n");
   return { net: Math.round(net * 100) / 100, text };
 }
+
+/** Sprache der Rechnung und der Mail: DE/AT/CH/LI deutsch, sonst englisch. */
+export const invoiceLang = (country: string): "de" | "en" => (["DE", "AT", "CH", "LI"].includes(country.toUpperCase()) ? "de" : "en");
 
 export type InvoiceResult = { ok: true; number: string; url: string } | { ok: false; error: string };
 
@@ -46,7 +50,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string):
       country
     });
     // Fusstext in der Sprache des Landes (DE/AT/CH/LI deutsch, sonst englisch): Ansprechpartner, bei Reverse Charge der Hinweis mit USt-IdNr.
-    const lang = ["DE", "AT", "CH", "LI"].includes(country) ? "de" : "en";
+    const lang = invoiceLang(country);
     const labels = DOC_LABELS[lang];
     const vatId = acc?.vatId || quote.recipient.vatId || "";
     const owner = quote.ownerName || onboarding.ownerName;
@@ -88,4 +92,88 @@ async function toGhl(onboarding: Onboarding, number: string, url: string) {
   await ghl.addNote(onboarding.ghlContactId, `bexio-Rechnung Onboarding Fee (Entwurf): ${number}\n${url}`).catch((e) => console.error("GHL-Notiz bexio:", e));
   const key = process.env.GHL_BEXIO_FIELD_KEY?.trim();
   if (key) await ghl.setContactFields(onboarding.ghlContactId, { [key]: `${number} ${url}` }, { overwrite: true }).catch((e) => console.error("GHL-Feld bexio:", e));
+}
+
+const base = () => (process.env.AUTH_URL || "").replace(/\/+$/, "");
+export const invoicePdfUrl = (token: string) => `${base()}/api/offerten/public/onboarding/${token}/invoice-pdf`;
+
+/** Entwurf in bexio löschen (nur solange er Entwurf ist und nicht versendet wurde) und die Verknüpfung lösen. */
+export async function resetOnboardingInvoice(onboardingId: string, actor: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const o = await getOnboarding(onboardingId);
+  if (!o) return { ok: false, error: "Onboarding nicht gefunden" };
+  if (o.invoice) {
+    if (o.invoice.sentAt) return { ok: false, error: "Die Rechnung wurde schon versendet und kann hier nicht mehr zurückgesetzt werden." };
+    try {
+      const status = await bexio.invoiceStatus(o.invoice.id);
+      if (status !== null) {
+        if (!bexio.isDraft(status)) return { ok: false, error: "Die Rechnung ist in bexio nicht mehr im Entwurf. Bitte dort stornieren oder löschen." };
+        await bexio.deleteInvoice(o.invoice.id);
+      }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : String(err) };
+    }
+  }
+  await sql`UPDATE onboardings SET bexio_invoice_id = NULL, bexio_invoice_nr = NULL, bexio_invoice_url = NULL, bexio_invoiced_at = NULL, bexio_error = NULL, bexio_sent_at = NULL, bexio_sent_to = NULL, updated_at = now() WHERE id = ${o.id}`;
+  const quote = await getQuote(o.quoteId);
+  if (quote && o.invoice) await logEvent(quote.id, actor, "bexio_invoice_reset", { number: o.invoice.number }).catch(() => {});
+  return { ok: true };
+}
+
+/**
+ * Rechnung an den Kunden senden: in bexio freigeben, PDF holen, Mail aus dem Postfach der Person mit PDF im Anhang und Download-Link,
+ * danach in bexio als versendet markieren. Scheitert die Mail, geht die Rechnung zurück in den Entwurf.
+ */
+export async function sendOnboardingInvoice(onboardingId: string, user: { name: string; email: string }): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
+  const o = await getOnboarding(onboardingId);
+  if (!o?.invoice) return { ok: false, error: "Es gibt noch keine Rechnung" };
+  if (o.invoice.sentAt) return { ok: false, error: "Die Rechnung wurde schon versendet" };
+  const quote = await getQuote(o.quoteId);
+  if (!quote) return { ok: false, error: "Offerte nicht gefunden" };
+  const to = (quote.acceptance?.email || o.contactEmail || "").trim().toLowerCase();
+  if (!to) return { ok: false, error: "Keine E-Mail-Adresse des Kunden" };
+  const claimed = await sql`UPDATE onboardings SET bexio_sent_at = now(), bexio_sent_to = ${to} WHERE id = ${o.id} AND bexio_sent_at IS NULL RETURNING id`;
+  if (!claimed.length) return { ok: false, error: "Die Rechnung wird gerade versendet" };
+  const id = o.invoice.id;
+  let issued = false;
+  try {
+    const status = await bexio.invoiceStatus(id);
+    if (status === null) throw new Error("Die Rechnung gibt es in bexio nicht mehr. Bitte zurücksetzen und neu erstellen.");
+    if (bexio.isDraft(status)) {
+      await bexio.issueInvoice(id);
+      issued = true;
+    }
+    const pdf = await bexio.invoicePdf(id);
+    const country = (quote.acceptance?.country || quote.recipient.country || "").toUpperCase();
+    const lang = invoiceLang(country);
+    const name = (quote.acceptance?.name || quote.recipient.name || o.contactName).trim();
+    const first = name.split(/\s+/)[0] || name;
+    const link = invoicePdfUrl(o.token);
+    const du = lang === "de" && o.addressForm === "du";
+    const text =
+      lang === "en"
+        ? `Hello ${first},\n\nplease find attached invoice ${o.invoice.number} for your Elev8 Suite onboarding. You can also download it here:\n${link}\n\nIf you have any questions, just reply to this email.\n\nBest regards\n${user.name}`
+        : du
+          ? `Hallo ${first}\n\nanbei findest du die Rechnung ${o.invoice.number} für dein Onboarding von Elev8 Suite als PDF. Du kannst sie auch hier herunterladen:\n${link}\n\nBei Fragen antworte einfach auf diese Mail.\n\nFreundliche Grüsse\n${user.name}`
+          : `Guten Tag ${name}\n\nanbei erhalten Sie die Rechnung ${o.invoice.number} für Ihr Onboarding von Elev8 Suite als PDF. Sie können sie auch hier herunterladen:\n${link}\n\nBei Fragen antworten Sie einfach auf diese Mail.\n\nFreundliche Grüsse\n${user.name}`;
+    const sent = await sendQuoteMail({
+      senderEmail: user.email,
+      senderName: user.name,
+      to: [to],
+      cc: [],
+      subject: lang === "en" ? `Invoice ${o.invoice.number} – Elev8 Suite onboarding` : `Rechnung ${o.invoice.number} – Onboarding Elev8 Suite`,
+      text,
+      attachments: [{ filename: pdf.filename, contentType: "application/pdf", data: pdf.data }]
+    });
+    if (!sent.ok) throw new Error(sent.error === "mail_not_configured" ? "Mailversand ist nicht eingerichtet" : `Mail: ${sent.error}`);
+    await bexio.markAsSent(id).catch((e) => console.error("bexio mark_as_sent:", e));
+    await logEvent(quote.id, user.name, "bexio_invoice_sent", { number: o.invoice.number, to });
+    if (o.ghlContactId && ghl.ghlConfigured()) await ghl.addNote(o.ghlContactId, `Rechnung ${o.invoice.number} per Mail an ${to} versendet (${user.name})`).catch(() => {});
+    return { ok: true, to };
+  } catch (err) {
+    if (issued) await bexio.revertIssue(id).catch((e) => console.error("bexio revert_issue:", e));
+    await sql`UPDATE onboardings SET bexio_sent_at = NULL, bexio_sent_to = NULL WHERE id = ${o.id}`.catch(() => {});
+    const message = err instanceof Error ? err.message.slice(0, 300) : String(err);
+    await logEvent(quote.id, user.name, "bexio_invoice_send_failed", { error: message }).catch(() => {});
+    return { ok: false, error: message };
+  }
 }

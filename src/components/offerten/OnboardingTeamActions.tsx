@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, ExternalLink, FileText, Mail, Rocket, RotateCcw, Sparkles } from "lucide-react";
+import { Copy, ExternalLink, FileText, Mail, Rocket, RotateCcw, Send, Sparkles } from "lucide-react";
 
 /** Aktionen des Teams auf der Onboarding-Seite: Link für den Kunden kopieren, live markieren, wieder öffnen. */
 export function OnboardingTeamActions({
@@ -21,8 +21,8 @@ export function OnboardingTeamActions({
   /** Onboarding aus der Zeit vor den drei Schritten */
   legacy: boolean;
   /** bexio-Rechnung über die Onboarding Fee: ob möglich, und was schon besteht */
-  invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null };
-  labels: { invoiceCreate: string; invoiceOpen: string; invoiceReset: string; invoiceResetConfirm: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null; sentTo: string | null; recipient: string };
+  labels: { invoiceCreate: string; invoiceOpen: string; invoiceReset: string; invoiceResetConfirm: string; invoiceSend: string; invoiceSendConfirm: string; invoiceSentTo: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
@@ -56,7 +56,7 @@ export function OnboardingTeamActions({
     setBusy(false);
     if (res?.ok) {
       const data = (await res.json()) as { number: string; url: string };
-      setBill({ enabled: true, number: data.number, url: data.url, error: null });
+      setBill({ ...bill, enabled: true, number: data.number, url: data.url, error: null, sentTo: null });
     } else {
       setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
     }
@@ -67,8 +67,19 @@ export function OnboardingTeamActions({
     setBusy(true);
     const res = await fetch(`/api/offerten/onboarding/${id}/invoice`, { method: "DELETE" }).catch(() => null);
     setBusy(false);
-    if (res?.ok) setBill({ ...bill, number: null, url: null, error: null });
-    else setBill({ ...bill, error: labels.failed });
+    if (res?.ok) setBill({ ...bill, number: null, url: null, error: null, sentTo: null });
+    else setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
+  };
+
+  const sendInvoice = async () => {
+    if (!window.confirm(labels.invoiceSendConfirm.replace("{to}", bill.recipient))) return;
+    setBusy(true);
+    const res = await fetch(`/api/offerten/onboarding/${id}/invoice/send`, { method: "POST" }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) {
+      const data = (await res.json()) as { to: string };
+      setBill({ ...bill, error: null, sentTo: data.to });
+    } else setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
   };
 
   const convert = async () => {
@@ -138,11 +149,17 @@ export function OnboardingTeamActions({
           </button>
         )
       )}
-      {bill.url && (
-        <button type="button" className="button-ghost" disabled={busy} onClick={resetInvoice}>
-          <RotateCcw size={16} aria-hidden="true" /> {labels.invoiceReset}
-        </button>
+      {bill.url && !bill.sentTo && (
+        <>
+          <button type="button" className="button-secondary" disabled={busy} onClick={sendInvoice}>
+            <Send size={16} aria-hidden="true" /> {labels.invoiceSend}
+          </button>
+          <button type="button" className="button-ghost" disabled={busy} onClick={resetInvoice}>
+            <RotateCcw size={16} aria-hidden="true" /> {labels.invoiceReset}
+          </button>
+        </>
       )}
+      {bill.sentTo && <span className="muted" style={{ alignSelf: "center", fontSize: 14 }}>{labels.invoiceSentTo.replace("{to}", bill.sentTo)}</span>}
       {bill.error && <p className="form-error" style={{ flexBasis: "100%" }}>{bill.error}</p>}
       {legacy && (
         <div style={{ flexBasis: "100%" }}>

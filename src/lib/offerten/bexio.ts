@@ -118,7 +118,7 @@ export async function keepBexioAlive(): Promise<void> {
   await accessToken(true);
 }
 
-async function bexio<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
+async function bexio<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {}): Promise<T> {
   const call = async (token: string) =>
     fetch(`${BASE}${path}`, {
       method: init.method ?? "GET",
@@ -251,4 +251,41 @@ export async function createInvoice(i: InvoiceInput): Promise<{ id: number; numb
     }
   });
   return { id: res.id, number: res.document_nr, total: res.total };
+}
+
+const DRAFT = 7;
+
+/** Status der Rechnung in bexio (7 = Entwurf). null, wenn es sie nicht mehr gibt. */
+export async function invoiceStatus(id: string | number): Promise<number | null> {
+  try {
+    return Number((await bexio<{ kb_item_status_id: number }>(`/2.0/kb_invoice/${id}`)).kb_item_status_id);
+  } catch (err) {
+    if (err instanceof Error && /^bexio 404/.test(err.message)) return null;
+    throw err;
+  }
+}
+
+export const isDraft = (status: number) => status === DRAFT;
+
+export async function deleteInvoice(id: string | number): Promise<void> {
+  await bexio(`/2.0/kb_invoice/${id}`, { method: "DELETE" });
+}
+
+/** Entwurf freigeben (wird zur offenen Rechnung) und als versendet markieren. */
+export async function issueInvoice(id: string | number): Promise<void> {
+  await bexio(`/2.0/kb_invoice/${id}/issue`, { method: "POST" });
+}
+
+export async function revertIssue(id: string | number): Promise<void> {
+  await bexio(`/2.0/kb_invoice/${id}/revert_issue`, { method: "POST" });
+}
+
+export async function markAsSent(id: string | number): Promise<void> {
+  await bexio(`/2.0/kb_invoice/${id}/mark_as_sent`, { method: "POST" });
+}
+
+export async function invoicePdf(id: string | number): Promise<{ filename: string; data: Buffer }> {
+  const r = await bexio<{ name?: string; content: string }>(`/2.0/kb_invoice/${id}/pdf`);
+  const name = (r.name || `Rechnung-${id}`).replace(/[^\p{L}\p{N} ._-]/gu, "");
+  return { filename: name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`, data: Buffer.from(r.content, "base64") };
 }

@@ -1,6 +1,5 @@
 import { requireOffertenUser } from "@/lib/offerten/access";
-import { sql } from "@/lib/db";
-import { invoiceOnboardingFee } from "@/lib/offerten/onboarding-invoice";
+import { invoiceOnboardingFee, resetOnboardingInvoice } from "@/lib/offerten/onboarding-invoice";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -14,10 +13,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   return Response.json({ ok: true, number: result.number, url: result.url });
 }
 
-/** Team: Verknüpfung mit der bexio-Rechnung lösen, z.B. nachdem der Entwurf in bexio gelöscht wurde. Danach kann eine neue erstellt werden. */
+/** Team: Entwurf in bexio löschen (solange nicht versendet) und die Verknüpfung lösen. Danach kann eine neue Rechnung erstellt werden. */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireOffertenUser();
   if ("response" in access) return access.response;
-  await sql`UPDATE onboardings SET bexio_invoice_id = NULL, bexio_invoice_nr = NULL, bexio_invoice_url = NULL, bexio_invoiced_at = NULL, bexio_error = NULL, updated_at = now() WHERE id = ${(await params).id}`;
+  const result = await resetOnboardingInvoice((await params).id, access.user.name);
+  if (!result.ok) return Response.json({ error: result.error }, { status: 409 });
   return Response.json({ ok: true });
 }

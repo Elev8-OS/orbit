@@ -63,7 +63,9 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             enabled: (await bexioConfigured()) && Boolean(quote && onboardingFee(quote)),
             number: onboarding.invoice?.number ?? null,
             url: onboarding.invoice?.url ?? null,
-            error: onboarding.invoiceError
+            error: onboarding.invoiceError,
+            sentTo: onboarding.invoice?.sentTo ?? null,
+            recipient: quote?.acceptance?.email || onboarding.contactEmail
           }}
           step={(() => {
             const idx = onboarding.steps.findIndex((s) => s.status === "open");
@@ -85,6 +87,9 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             invoiceOpen: t("invoiceOpen"),
             invoiceReset: t("invoiceReset"),
             invoiceResetConfirm: t("invoiceResetConfirm"),
+            invoiceSend: t("invoiceSend"),
+            invoiceSendConfirm: t("invoiceSendConfirm"),
+            invoiceSentTo: t("invoiceSentTo"),
             sent: t("sent"),
             generated: t("generated"),
             copyLink: t("copyLink"),
