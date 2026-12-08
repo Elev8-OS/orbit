@@ -7,6 +7,7 @@ import { sql } from "@/lib/db";
  * - Radar: Quellen (Slack, später mehr) einmal täglich zur eingestellten Uhrzeit auswerten (alle 10 Minuten wird geprüft, wer fällig ist)
  * - Push-Mitteilungen: Mein Tag am Morgen, dringende App-Meldungen, geplante Mitteilungen (alle 5 Minuten)
  * - bexio: Zugang alle 6 Stunden prüfen und spätestens nach 6 Tagen erneuern
+ * - bexio: Zahlstand der versendeten Onboarding-Rechnungen stündlich abfragen
  * Bei mehreren Orbit-Instanzen läuft jede Aufgabe dank Postgres-Sperre nur einmal.
  * Ausschalten mit ORBIT_BACKGROUND=false. Der E-Mail-Assistent läuft nur mit ASSISTENT_ENABLED=true, das Radar nur mit RADAR_ENABLED=true.
  */
@@ -58,5 +59,6 @@ export function startScheduler() {
     every(5, "push", async () => (await import("@/lib/push/jobs")).runPushJobs(), 60_000);
   }
   every(360, "bexio-keepalive", async () => (await import("@/lib/offerten/bexio")).keepBexioAlive(), 150_000);
+  every(60, "bexio-payments", async () => (await import("@/lib/offerten/onboarding-invoice")).checkInvoicePayments(), 200_000);
   console.log(`Orbit-Hintergrundaufgaben gestartet (Status alle ${statusMin} Min.)`);
 }

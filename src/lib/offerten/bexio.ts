@@ -265,6 +265,10 @@ export async function invoiceStatus(id: string | number): Promise<number | null>
   }
 }
 
+/** Zahlstand aus dem bexio-Status: 9 bezahlt, 16 teilbezahlt, 19 storniert, 7 Entwurf, sonst offen. */
+export const paymentState = (status: number): "draft" | "open" | "partial" | "paid" | "canceled" =>
+  status === 9 ? "paid" : status === 16 ? "partial" : status === 19 ? "canceled" : status === DRAFT ? "draft" : "open";
+
 export const isDraft = (status: number) => status === DRAFT;
 
 export async function deleteInvoice(id: string | number): Promise<void> {

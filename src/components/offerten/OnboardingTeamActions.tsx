@@ -21,7 +21,7 @@ export function OnboardingTeamActions({
   /** Onboarding aus der Zeit vor den drei Schritten */
   legacy: boolean;
   /** bexio-Rechnung über die Onboarding Fee: ob möglich, und was schon besteht */
-  invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null; sentTo: string | null; recipient: string };
+  invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null; sentTo: string | null; recipient: string; paidLabel: string | null };
   labels: { invoiceCreate: string; invoiceOpen: string; invoiceReset: string; invoiceResetConfirm: string; invoiceSend: string; invoiceSendConfirm: string; invoiceSentTo: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
@@ -67,7 +67,7 @@ export function OnboardingTeamActions({
     setBusy(true);
     const res = await fetch(`/api/offerten/onboarding/${id}/invoice`, { method: "DELETE" }).catch(() => null);
     setBusy(false);
-    if (res?.ok) setBill({ ...bill, number: null, url: null, error: null, sentTo: null });
+    if (res?.ok) setBill({ ...bill, number: null, url: null, error: null, sentTo: null, paidLabel: null });
     else setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
   };
 
@@ -78,7 +78,7 @@ export function OnboardingTeamActions({
     setBusy(false);
     if (res?.ok) {
       const data = (await res.json()) as { to: string };
-      setBill({ ...bill, error: null, sentTo: data.to });
+      setBill({ ...bill, error: null, sentTo: data.to, paidLabel: null });
     } else setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
   };
 
@@ -159,7 +159,12 @@ export function OnboardingTeamActions({
           </button>
         </>
       )}
-      {bill.sentTo && <span className="muted" style={{ alignSelf: "center", fontSize: 14 }}>{labels.invoiceSentTo.replace("{to}", bill.sentTo)}</span>}
+      {bill.sentTo && (
+        <span className="muted" style={{ alignSelf: "center", fontSize: 14 }}>
+          {labels.invoiceSentTo.replace("{to}", bill.sentTo)}
+          {bill.paidLabel ? ` · ${bill.paidLabel}` : ""}
+        </span>
+      )}
       {bill.error && <p className="form-error" style={{ flexBasis: "100%" }}>{bill.error}</p>}
       {legacy && (
         <div style={{ flexBasis: "100%" }}>

@@ -113,7 +113,7 @@ export async function resetOnboardingInvoice(onboardingId: string, actor: string
       return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : String(err) };
     }
   }
-  await sql`UPDATE onboardings SET bexio_invoice_id = NULL, bexio_invoice_nr = NULL, bexio_invoice_url = NULL, bexio_invoiced_at = NULL, bexio_error = NULL, bexio_sent_at = NULL, bexio_sent_to = NULL, updated_at = now() WHERE id = ${o.id}`;
+  await sql`UPDATE onboardings SET bexio_invoice_id = NULL, bexio_invoice_nr = NULL, bexio_invoice_url = NULL, bexio_invoiced_at = NULL, bexio_error = NULL, bexio_sent_at = NULL, bexio_sent_to = NULL, bexio_status = NULL, bexio_paid_at = NULL, updated_at = now() WHERE id = ${o.id}`;
   const quote = await getQuote(o.quoteId);
   if (quote && o.invoice) await logEvent(quote.id, actor, "bexio_invoice_reset", { number: o.invoice.number }).catch(() => {});
   return { ok: true };
@@ -175,5 +175,29 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
     const message = err instanceof Error ? err.message.slice(0, 300) : String(err);
     await logEvent(quote.id, user.name, "bexio_invoice_send_failed", { error: message }).catch(() => {});
     return { ok: false, error: message };
+  }
+}
+
+/** Fragt bei bexio den Zahlstand aller versendeten, noch nicht bezahlten Rechnungen ab (Hintergrundjob). */
+export async function checkInvoicePayments(): Promise<void> {
+  if (!(await bexio.bexioConfigured())) return;
+  const rows = await sql<{ id: string; quote_id: string; bexio_invoice_id: string; bexio_invoice_nr: string; ghl_contact_id: string | null; bexio_status: string | null }[]>`
+    SELECT id, quote_id, bexio_invoice_id, bexio_invoice_nr, ghl_contact_id, bexio_status FROM onboardings
+    WHERE bexio_invoice_id IS NOT NULL AND bexio_sent_at IS NOT NULL AND bexio_paid_at IS NULL AND bexio_status IS DISTINCT FROM 'canceled'
+    LIMIT 100`;
+  for (const r of rows) {
+    try {
+      const status = await bexio.invoiceStatus(r.bexio_invoice_id);
+      if (status === null) continue;
+      const state = bexio.paymentState(status);
+      if (state === "draft" || state === (r.bexio_status ?? "open")) continue;
+      await sql`UPDATE onboardings SET bexio_status = ${state}, bexio_paid_at = ${state === "paid" ? sql`now()` : null} WHERE id = ${r.id}`;
+      if (state === "paid") {
+        await logEvent(r.quote_id, "bexio", "bexio_invoice_paid", { number: r.bexio_invoice_nr }).catch(() => {});
+        if (r.ghl_contact_id && ghl.ghlConfigured()) await ghl.addNote(r.ghl_contact_id, `Rechnung ${r.bexio_invoice_nr} ist in bexio bezahlt`).catch(() => {});
+      }
+    } catch (err) {
+      console.error(`bexio Zahlstand ${r.bexio_invoice_nr}:`, err);
+    }
   }
 }
