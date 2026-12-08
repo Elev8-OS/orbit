@@ -375,7 +375,7 @@
       "invoiceTitle": "Rechnung {number} senden",
       "invoiceSuccess": "Rechnung versendet",
       "invoiceSuccessHint": "Die Rechnung ging an {to}. In bexio ist sie als versendet markiert und am GHL-Kontakt steht eine Notiz.",
-      "invoiceAttachment": "Anhang: Rechnung als PDF. Der Download-Link bleibt in der Mail.",
+      "invoiceAttachment": "Anhang: Rechnung als PDF. Der Download-Link bleibt in der Mail. Mit [Text](Adresse) verlinkst du einen Text.",
       "title": "Offerte senden",
       "to": "An",
       "cc": "Kopie an",

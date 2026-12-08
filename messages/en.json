@@ -375,7 +375,7 @@
       "invoiceTitle": "Send invoice {number}",
       "invoiceSuccess": "Invoice sent",
       "invoiceSuccessHint": "The invoice went to {to}. It is marked as sent in bexio and a note was added to the GHL contact.",
-      "invoiceAttachment": "Attachment: the invoice as PDF. The download link stays in the mail.",
+      "invoiceAttachment": "Attachment: the invoice as PDF. The download link stays in the mail. Use [text](address) to link a text.",
       "title": "Send offer",
       "to": "To",
       "cc": "Cc",

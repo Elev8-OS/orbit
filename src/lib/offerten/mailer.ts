@@ -63,14 +63,20 @@ async function getGraphToken(): Promise<string> {
   return graphToken.value;
 }
 
-/** Macht Web-Adressen im (bereits maskierten) Text klickbar. Satzzeichen am Ende gehören nicht zum Link. */
+const MD_LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
+/** Macht Web-Adressen im (bereits maskierten) Text klickbar: "[Text](Adresse)" als verlinkter Text, nackte Adressen als Link. Satzzeichen am Ende gehören nicht zum Link. */
 function linkify(escaped: string): string {
-  return escaped.replace(/https?:\/\/[^\s<]+/g, (url) => {
-    const m = url.match(/^(.*?)((?:[.,;:!?)]|&quot;|&#39;)*)$/);
-    const href = m?.[1] || url;
-    return `<a href="${href}" style="color:#0b57d0;">${href}</a>${m?.[2] ?? ""}`;
+  return escaped.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<]+/g, (match, label?: string, href?: string) => {
+    if (label && href) return `<a href="${href}" style="color:#0b57d0;">${label}</a>`;
+    const m = match.match(/^(.*?)((?:[.,;:!?)]|&quot;|&#39;)*)$/);
+    const url = m?.[1] || match;
+    return `<a href="${url}" style="color:#0b57d0;">${url}</a>${m?.[2] ?? ""}`;
   });
 }
+
+/** Klartext-Fassung: "[Text](Adresse)" wird zu "Text: Adresse". */
+export const plainText = (text: string) => text.replace(MD_LINK, "$1: $2");
 
 /** Einfaches, kundentaugliches HTML aus dem Klartext (Absätze, Zeilenumbrüche). */
 export function textToHtml(text: string): string {
@@ -126,7 +132,7 @@ export async function sendQuoteMail(mail: OutgoingMail): Promise<SendResult> {
       bcc: mail.bcc?.length ? mail.bcc : undefined,
       replyTo: mail.senderEmail,
       subject: mail.subject,
-      text: mail.text,
+      text: plainText(mail.text),
       html: textToHtml(mail.text),
       attachments: mail.attachments.map((a) => ({ filename: a.filename, content: a.data, contentType: a.contentType })),
       tags: [{ name: "type", value: "quote" }]

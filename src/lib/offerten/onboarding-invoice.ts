@@ -158,10 +158,10 @@ function mailDefaults(o: Onboarding, quote: Quote, userName: string): MailDefaul
   const du = lang === "de" && o.addressForm === "du";
   const text =
     lang === "en"
-      ? `Hello ${first},\n\nplease find attached invoice ${nr} for your Elev8 Suite onboarding. You can also download it here:\n${link}\n\nIf you have any questions, just reply to this email.\n\nBest regards\n${userName}`
+      ? `Hello ${first},\n\nplease find attached invoice ${nr} for your Elev8 Suite onboarding.\n\n[Download invoice here](${link})\n\nIf you have any questions, just reply to this email.\n\nBest regards\n${userName}`
       : du
-        ? `Hallo ${first}\n\nanbei findest du die Rechnung ${nr} für dein Onboarding von Elev8 Suite als PDF. Du kannst sie auch hier herunterladen:\n${link}\n\nBei Fragen antworte einfach auf diese Mail.\n\nFreundliche Grüsse\n${userName}`
-        : `Guten Tag ${name}\n\nanbei erhalten Sie die Rechnung ${nr} für Ihr Onboarding von Elev8 Suite als PDF. Sie können sie auch hier herunterladen:\n${link}\n\nBei Fragen antworten Sie einfach auf diese Mail.\n\nFreundliche Grüsse\n${userName}`;
+        ? `Hallo ${first}\n\nanbei findest du die Rechnung ${nr} für dein Onboarding von Elev8 Suite als PDF.\n\n[Rechnung hier herunterladen](${link})\n\nBei Fragen antworte einfach auf diese Mail.\n\nFreundliche Grüsse\n${userName}`
+        : `Guten Tag ${name}\n\nanbei erhalten Sie die Rechnung ${nr} für Ihr Onboarding von Elev8 Suite als PDF.\n\n[Rechnung hier herunterladen](${link})\n\nBei Fragen antworten Sie einfach auf diese Mail.\n\nFreundliche Grüsse\n${userName}`;
   return {
     to: (quote.acceptance?.email || o.contactEmail || "").trim().toLowerCase(),
     subject: lang === "en" ? `Invoice ${nr} – Elev8 Suite onboarding` : `Rechnung ${nr} – Onboarding Elev8 Suite`,
@@ -206,7 +206,7 @@ export async function sendOnboardingInvoice(onboardingId: string, user: { name: 
     const pdf = await bexio.invoicePdf(id);
     const link = invoicePdfUrl(o.token);
     // Der Download-Link bleibt immer in der Mail, auch wenn der Text angepasst wurde
-    const text = input.body.includes(link) ? input.body : `${input.body.trimEnd()}\n\n${link}`;
+    const text = input.body.includes(link) ? input.body : `${input.body.trimEnd()}\n\n[${mailDefaults(o, quote, user.name).lang === "en" ? "Download invoice here" : "Rechnung hier herunterladen"}](${link})`;
     const sent = await sendQuoteMail({
       senderEmail: user.email,
       senderName: user.name,
