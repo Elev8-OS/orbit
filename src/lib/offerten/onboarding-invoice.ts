@@ -20,6 +20,9 @@ export function onboardingFee(quote: Quote): { net: number; text: string } | nul
 /** Sprache der Rechnung und der Mail: DE/AT/CH/LI deutsch, sonst englisch. */
 export const invoiceLang = (country: string): "de" | "en" => (["DE", "AT", "CH", "LI"].includes(country.toUpperCase()) ? "de" : "en");
 
+/** Zahlungsfrist der Onboarding-Rechnung in Tagen */
+export const DUE_DAYS = 10;
+
 export type InvoicePosition = { text: string; amount: number; unitPrice: number };
 
 /** Vorschlag für die Positionen: eine pro Onboarding-Zeile der Offerte, Preis netto nach Rabatt. */
@@ -80,6 +83,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string, 
     const vatId = acc?.vatId || quote.recipient.vatId || "";
     const owner = quote.ownerName || onboarding.ownerName;
     const taxNote = [
+      lang === "de" ? `Zahlbar innert ${DUE_DAYS} Tagen.` : `Payable within ${DUE_DAYS} days.`,
       owner ? `${lang === "de" ? "Ihr Ansprechpartner" : "Your contact"}: ${owner}` : "",
       isReverseCharge(country, await getSettings()) ? (country === "DE" ? labels.reverseCharge : labels.reverseChargeEu) : "",
       isReverseCharge(country, await getSettings()) && vatId ? `${lang === "de" ? "USt-IdNr. des Leistungsempfängers" : "Customer VAT ID"}: ${vatId}` : ""
@@ -94,6 +98,7 @@ export async function invoiceOnboardingFee(onboardingId: string, actor: string, 
       swiss: country === "CH",
       note: taxNote,
       language: lang,
+      dueDays: DUE_DAYS,
       reference: `orbit:${quote.number}`
     });
     const url = bexio.invoiceUrl(invoice.id);

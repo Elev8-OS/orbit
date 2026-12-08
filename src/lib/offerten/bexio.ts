@@ -212,6 +212,8 @@ async function taxId(swiss: boolean): Promise<number> {
   return pick.id;
 }
 
+const dateOffset = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+
 export type InvoiceInput = {
   contactId: number;
   currency: string;
@@ -224,6 +226,8 @@ export type InvoiceInput = {
   note?: string;
   /** Sprache der Rechnung in bexio: "de" oder "en" */
   language?: "de" | "en";
+  /** Zahlungsfrist in Tagen ab heute (Fälligkeitsdatum der Rechnung) */
+  dueDays?: number;
 };
 
 /** Legt die Rechnung als Entwurf an. */
@@ -240,6 +244,7 @@ export async function createInvoice(i: InvoiceInput): Promise<{ id: number; numb
       ...(currency ? { currency_id: currency } : {}),
       ...(language ? { language_id: language } : {}),
       api_reference: i.reference,
+      ...(i.dueDays ? { is_valid_from: dateOffset(0), is_valid_to: dateOffset(i.dueDays) } : {}),
       ...(i.note ? { footer: i.note } : {}),
       positions: i.positions.map((p) => ({
         type: "KbPositionCustom",
