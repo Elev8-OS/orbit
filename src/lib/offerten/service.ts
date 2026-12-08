@@ -559,7 +559,8 @@ export function defaultEmail(quote: Quote, settings: QuoteSettings, senderName: 
 
 // ── Ablage in GHL ───────────────────────────────────────────
 
-const STAGE_NAME = () => (process.env.GHL_PROPOSAL_STAGE_NAME || "Proposal / Contract Sent").toLowerCase();
+// Stufe nach dem Versand: per Variable, sonst "Proposal Sent" (so heisst sie in den Pipelines), sonst "Proposal / Contract Sent"
+const STAGE_NAMES = () => [process.env.GHL_PROPOSAL_STAGE_NAME, "Proposal Sent", "Proposal / Contract Sent"].filter(Boolean).map((n) => String(n).toLowerCase());
 
 export async function syncToGhl(
   quote: Quote,
@@ -625,14 +626,14 @@ export async function syncToGhl(
     try {
       const list = await ghl.pipelines();
       const pipeline = list.find((p) => p.id === quote.ghlPipelineId);
-      const stage = pipeline?.stages.find((s) => s.name.toLowerCase() === STAGE_NAME());
+      const stage = STAGE_NAMES().map((n) => pipeline?.stages.find((s) => s.name.toLowerCase() === n)).find(Boolean);
       const body: { pipelineStageId?: string; monetaryValue?: number } = {};
       if (stage) body.pipelineStageId = stage.id;
       if (process.env.GHL_SET_OPPORTUNITY_VALUE !== "false") body.monetaryValue = totals.firstYear;
       if (Object.keys(body).length) await ghl.updateOpportunity(quote.ghlOpportunityId, body);
       result.opportunity = stage
         ? { ok: true, stage: stage.name }
-        : { ok: true, skipped: `Stufe „${process.env.GHL_PROPOSAL_STAGE_NAME || "Proposal / Contract Sent"}“ nicht in der Pipeline gefunden` };
+        : { ok: true, skipped: `Stufe „${process.env.GHL_PROPOSAL_STAGE_NAME || "Proposal Sent"}“ nicht in der Pipeline gefunden` };
     } catch (err) {
       result.opportunity = { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
