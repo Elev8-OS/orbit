@@ -8,6 +8,7 @@ import { sql } from "@/lib/db";
  * - Push-Mitteilungen: Mein Tag am Morgen, dringende App-Meldungen, geplante Mitteilungen (alle 5 Minuten)
  * - bexio: Zugang alle 6 Stunden prüfen und spätestens nach 6 Tagen erneuern
  * - bexio: Zahlstand der versendeten Onboarding-Rechnungen stündlich abfragen
+ * - Onboarding: Erinnerung an die Sales-Person, wenn nach der Annahme drei Werktage lang kein Kick-off gebucht wird (stündlich geprüft)
  * Bei mehreren Orbit-Instanzen läuft jede Aufgabe dank Postgres-Sperre nur einmal.
  * Ausschalten mit ORBIT_BACKGROUND=false. Der E-Mail-Assistent läuft nur mit ASSISTENT_ENABLED=true, das Radar nur mit RADAR_ENABLED=true.
  */
@@ -60,5 +61,6 @@ export function startScheduler() {
   }
   every(360, "bexio-keepalive", async () => (await import("@/lib/offerten/bexio")).keepBexioAlive(), 150_000);
   every(60, "bexio-payments", async () => (await import("@/lib/offerten/onboarding-invoice")).checkInvoicePayments(), 200_000);
+  every(60, "kickoff-reminder", async () => (await import("@/lib/offerten/onboarding-reminder")).runKickoffReminders(), 240_000);
   console.log(`Orbit-Hintergrundaufgaben gestartet (Status alle ${statusMin} Min.)`);
 }
