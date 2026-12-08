@@ -126,8 +126,8 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
     ]
       .filter(Boolean)
       .join("\n\n");
-    // Die Vorbereitung steht nur als Notiz im Termin, nicht am Kontakt und in keinem Feld
-    await ghl.addAppointmentNote(hook.appointmentId, `Call-Vorbereitung (Orbit)\n\n${internal}`, contact.assignedTo).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
+    // Die Vorbereitung steht nur im Notizfeld des Termins, nicht am Kontakt und in keinem Feld
+    await ghl.appendToAppointmentNotes(hook.appointmentId, `Call-Vorbereitung (Orbit)\n\n${internal}`).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
     if (ownerEmail && mailConfigured()) {
       const { html, text } = renderEmail({
         lang: "de",

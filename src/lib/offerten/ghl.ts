@@ -356,13 +356,20 @@ export async function updateAppointmentDescription(appointmentId: string, descri
   });
 }
 
-/** Legt eine Notiz am Termin an (im Kalender-Termin unter «Notizen» sichtbar). */
-export async function addAppointmentNote(appointmentId: string, body: string, userId?: string | null): Promise<void> {
-  await ghl(`/calendars/appointments/${encodeURIComponent(appointmentId)}/notes`, {
-    method: "POST",
-    headers: { Version: APPOINTMENT_VERSION },
-    body: JSON.stringify({ body, ...(userId ? { userId } : {}) })
-  });
+const APPOINTMENT_MARKER = "Call-Vorbereitung (Orbit)";
+
+/**
+ * Hängt einen Text an das Notizfeld des Termins (in GHL ist das die Beschreibung des Termins). Was dort schon steht,
+ * etwa Angaben aus dem Buchungsformular, bleibt erhalten. Ein zweiter Aufruf ergänzt nichts doppelt.
+ */
+export async function appendToAppointmentNotes(appointmentId: string, text: string): Promise<void> {
+  const path = `/calendars/events/appointments/${encodeURIComponent(appointmentId)}`;
+  const data = await ghl<{ appointment?: Record<string, unknown>; event?: Record<string, unknown> } & Record<string, unknown>>(path, { headers: { Version: APPOINTMENT_VERSION } });
+  const current = (data.appointment ?? data.event ?? data) as Record<string, unknown>;
+  const existing = String(current.description ?? current.notes ?? "").trim();
+  if (existing.includes(APPOINTMENT_MARKER)) return;
+  const description = [existing, text].filter(Boolean).join("\n\n–––\n\n");
+  await ghl(path, { method: "PUT", headers: { Version: APPOINTMENT_VERSION }, body: JSON.stringify({ description, toNotify: false }) });
 }
 
 const APPOINTMENT_VERSION = "2021-04-15";
