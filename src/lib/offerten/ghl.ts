@@ -356,19 +356,25 @@ export async function updateAppointmentDescription(appointmentId: string, descri
   });
 }
 
-const APPOINTMENT_MARKER = "Call-Vorbereitung (Orbit)";
+export const APPOINTMENT_MARKER = "Call-Vorbereitung:";
+/** GHL kürzt das Notizfeld eines Termins bei etwa 255 Zeichen. */
+const APPOINTMENT_NOTES_MAX = 250;
 
 /**
- * Hängt einen Text an das Notizfeld des Termins (in GHL ist das die Beschreibung des Termins). Was dort schon steht,
- * etwa Angaben aus dem Buchungsformular, bleibt erhalten. Ein zweiter Aufruf ergänzt nichts doppelt.
+ * Hängt einen Text an das Notizfeld des Termins (in GHL die Beschreibung des Termins). Das Feld fasst nur rund 255
+ * Zeichen, deshalb bekommt `build` das freie Budget und liefert einen passenden Text. Was schon im Feld steht, etwa
+ * Angaben aus dem Buchungsformular, bleibt erhalten (bei Bedarf gekürzt). Ein zweiter Aufruf ergänzt nichts doppelt.
  */
-export async function appendToAppointmentNotes(appointmentId: string, text: string): Promise<void> {
+export async function appendToAppointmentNotes(appointmentId: string, build: (budget: number) => string): Promise<void> {
   const path = `/calendars/events/appointments/${encodeURIComponent(appointmentId)}`;
   const data = await ghl<{ appointment?: Record<string, unknown>; event?: Record<string, unknown> } & Record<string, unknown>>(path, { headers: { Version: APPOINTMENT_VERSION } });
   const current = (data.appointment ?? data.event ?? data) as Record<string, unknown>;
-  const existing = String(current.description ?? current.notes ?? "").trim();
+  let existing = String(current.description ?? current.notes ?? "").replace(/\s+/g, " ").trim();
   if (existing.includes(APPOINTMENT_MARKER)) return;
-  const description = [existing, text].filter(Boolean).join("\n\n–––\n\n");
+  if (existing.length > 70) existing = `${existing.slice(0, 67).trimEnd()}…`;
+  const sep = existing ? "\n" : "";
+  const text = build(APPOINTMENT_NOTES_MAX - existing.length - sep.length);
+  const description = `${text}${sep}${existing}`.slice(0, APPOINTMENT_NOTES_MAX + 5);
   await ghl(path, { method: "PUT", headers: { Version: APPOINTMENT_VERSION }, body: JSON.stringify({ description, toNotify: false }) });
 }
 

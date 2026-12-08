@@ -91,6 +91,18 @@ Regeln:
   return prepSchema.parse(await callClaudeTool({ system, user, tool: prepTool as never, maxTokens: 1800 }));
 }
 
+/** Kurzfassung für das Notizfeld des Termins (GHL fasst dort nur rund 255 Zeichen): Kernaussage, dann so viele Fragen wie passen. */
+function compactPrep(p: Prep, budget: number): string {
+  const cut = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, Math.max(0, max - 1)).trimEnd()}…`);
+  let out = `${ghl.APPOINTMENT_MARKER} ${cut(p.headline.trim(), Math.max(60, Math.min(160, budget - ghl.APPOINTMENT_MARKER.length - 1)))}`;
+  for (const q of p.questions) {
+    const line = `\n- ${q.trim()}`;
+    if (out.length + line.length > budget - 1) break;
+    out += line;
+  }
+  return out;
+}
+
 function prospectText(p: Prep): string {
   const bullets = p.prospectAgenda.map((a) => `• ${a}`).join("\n");
   return [p.prospectIntro.trim(), bullets].filter(Boolean).join("\n\n");
@@ -117,17 +129,8 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
     const forProspect = prospectText(prep);
     const ownerEmail = hook.assignedEmail || (contact.assignedTo ? (await ghl.getUser(contact.assignedTo))?.email : "") || "";
 
-    // Interne Vorbereitung: GHL-Notiz und Mail an die Sales-Person
-    const internal = [
-      prep.headline,
-      prep.facts.length ? `Bekannt:\n${prep.facts.map((f) => `• ${f}`).join("\n")}` : "",
-      prep.questions.length ? `Im Call klären:\n${prep.questions.map((f) => `• ${f}`).join("\n")}` : "",
-      prep.risks.length ? `Beachten:\n${prep.risks.map((f) => `• ${f}`).join("\n")}` : ""
-    ]
-      .filter(Boolean)
-      .join("\n\n");
     // Die Vorbereitung steht nur im Notizfeld des Termins, nicht am Kontakt und in keinem Feld
-    await ghl.appendToAppointmentNotes(hook.appointmentId, `Call-Vorbereitung (Orbit)\n\n${internal}`).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
+    await ghl.appendToAppointmentNotes(hook.appointmentId, (budget) => compactPrep(prep, budget)).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
     if (ownerEmail && mailConfigured()) {
       const { html, text } = renderEmail({
         lang: "de",
