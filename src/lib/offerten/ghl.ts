@@ -375,7 +375,14 @@ export async function appendToAppointmentNotes(appointmentId: string, build: (bu
   const sep = existing ? "\n" : "";
   const text = build(APPOINTMENT_NOTES_MAX - existing.length - sep.length);
   const description = `${text}${sep}${existing}`.slice(0, APPOINTMENT_NOTES_MAX + 5);
-  await ghl(path, { method: "PUT", headers: { Version: APPOINTMENT_VERSION }, body: JSON.stringify({ description, toNotify: false }) });
+  // Ort und Meeting-Link des Termins mitgeben, damit GHL sie beim Speichern nicht neu setzt oder leert
+  const address = String(current.address ?? "").trim();
+  const locationType = String(current.meetingLocationType ?? "").trim();
+  await ghl(path, {
+    method: "PUT",
+    headers: { Version: APPOINTMENT_VERSION },
+    body: JSON.stringify({ description, toNotify: false, ...(address ? { address } : {}), ...(locationType ? { meetingLocationType: locationType } : {}) })
+  });
 }
 
 const APPOINTMENT_VERSION = "2021-04-15";

@@ -121,6 +121,7 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
   if (!inserted.length) return { ok: true, skipped: "duplicate" };
   const id = inserted[0].id as string;
   const delivery: Record<string, unknown> = {};
+  const startedAt = Date.now();
   try {
     const contact = await ghl.getContact(hook.contactId);
     if (!contact) throw new Error("Kontakt nicht gefunden");
@@ -129,6 +130,8 @@ export async function prepareDemoCall(hook: AppointmentHook): Promise<PrepResult
     const forProspect = prospectText(prep);
     const ownerEmail = hook.assignedEmail || (contact.assignedTo ? (await ghl.getUser(contact.assignedTo))?.email : "") || "";
 
+    // GHL legt den Meeting-Link (Teams) kurz nach der Buchung an. Erst danach schreiben wir ins Notizfeld, sonst geht der Link verloren.
+    await new Promise((r) => setTimeout(r, Math.max(0, 50_000 - (Date.now() - startedAt))));
     // Die Vorbereitung steht nur im Notizfeld des Termins, nicht am Kontakt und in keinem Feld
     await ghl.appendToAppointmentNotes(hook.appointmentId, (budget) => compactPrep(prep, budget)).then(() => (delivery.note = true), (e) => (delivery.note = String(e)));
     if (ownerEmail && mailConfigured()) {
