@@ -547,6 +547,8 @@
       "sendFinal": "Protokoll an Kunden senden",
       "invoiceCreate": "Rechnung in bexio erstellen",
       "invoiceOpen": "Rechnung in bexio",
+      "invoiceReset": "Rechnung zurücksetzen",
+      "invoiceResetConfirm": "Nur lösen, wenn der Entwurf in bexio gelöscht wurde. Die Rechnung in bexio bleibt unverändert. Verknüpfung lösen?",
       "advanceLast": "Letzten Call abschliessen",
       "advanceHint": "Optional. Ohne Notizen nutzt Orbit den letzten Fireflies-Call mit dem Kunden. Aus Protokoll und Stand der Checkliste entsteht die nächste.",
       "notes": "Notizen zum Call (optional)",

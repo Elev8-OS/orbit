@@ -22,7 +22,7 @@ export function OnboardingTeamActions({
   legacy: boolean;
   /** bexio-Rechnung über die Onboarding Fee: ob möglich, und was schon besteht */
   invoice: { enabled: boolean; number: string | null; url: string | null; error: string | null };
-  labels: { invoiceCreate: string; invoiceOpen: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
+  labels: { invoiceCreate: string; invoiceOpen: string; invoiceReset: string; invoiceResetConfirm: string; convert: string; convertHint: string; advance: string; advanceLast: string; advanceHint: string; notes: string; send: string; sendFinal: string; sent: string; generated: string; copyLink: string; copied: string; customerView: string; markLive: string; reopen: string; failed: string };
 }) {
   const [status, setStatus] = useState(initial);
   const [copied, setCopied] = useState(false);
@@ -60,6 +60,15 @@ export function OnboardingTeamActions({
     } else {
       setBill({ ...bill, error: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? labels.failed });
     }
+  };
+
+  const resetInvoice = async () => {
+    if (!window.confirm(labels.invoiceResetConfirm)) return;
+    setBusy(true);
+    const res = await fetch(`/api/offerten/onboarding/${id}/invoice`, { method: "DELETE" }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) setBill({ ...bill, number: null, url: null, error: null });
+    else setBill({ ...bill, error: labels.failed });
   };
 
   const convert = async () => {
@@ -128,6 +137,11 @@ export function OnboardingTeamActions({
             <FileText size={16} aria-hidden="true" /> {labels.invoiceCreate}
           </button>
         )
+      )}
+      {bill.url && (
+        <button type="button" className="button-ghost" disabled={busy} onClick={resetInvoice}>
+          <RotateCcw size={16} aria-hidden="true" /> {labels.invoiceReset}
+        </button>
       )}
       {bill.error && <p className="form-error" style={{ flexBasis: "100%" }}>{bill.error}</p>}
       {legacy && (

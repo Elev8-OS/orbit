@@ -83,6 +83,8 @@ export default async function OnboardingTeamPage({ params }: { params: Promise<{
             sendFinal: t("sendFinal"),
             invoiceCreate: t("invoiceCreate"),
             invoiceOpen: t("invoiceOpen"),
+            invoiceReset: t("invoiceReset"),
+            invoiceResetConfirm: t("invoiceResetConfirm"),
             sent: t("sent"),
             generated: t("generated"),
             copyLink: t("copyLink"),

@@ -547,6 +547,8 @@
       "sendFinal": "Send minutes to customer",
       "invoiceCreate": "Create invoice in bexio",
       "invoiceOpen": "Invoice in bexio",
+      "invoiceReset": "Reset invoice",
+      "invoiceResetConfirm": "Only unlink if the draft was deleted in bexio. The invoice in bexio stays untouched. Unlink it?",
       "advanceLast": "Close the last call",
       "advanceHint": "Optional. Without notes Orbit uses the latest Fireflies call with the customer. The next checklist is built from the protocol and the current status.",
       "notes": "Call notes (optional)",
