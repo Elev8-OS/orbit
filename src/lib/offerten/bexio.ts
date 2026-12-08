@@ -189,10 +189,21 @@ async function currencyId(code: string): Promise<number | null> {
   return list.find((c) => c.name.toUpperCase() === code.toUpperCase())?.id ?? null;
 }
 
-/** Schweizer Normalsatz (8.1 %) aus den aktiven Steuern des Kontos. */
-async function swissVatId(): Promise<number | null> {
-  const taxes = await bexio<{ id: number; value: number | string; type?: string }[]>("/3.0/taxes?scope=active&types=sales_tax").catch(() => []);
-  return taxes.find((t) => Math.abs(Number(t.value) - 8.1) < 0.01)?.id ?? null;
+type Tax = { id: number; name?: string; code?: string; display_name?: string; percentage?: number | string; value?: number | string; type?: string };
+const rate = (t: Tax) => Number(t.percentage ?? t.value ?? NaN);
+const label = (t: Tax) => `${t.code ?? ""} ${t.display_name ?? t.name ?? ""}`.trim();
+
+/** Steuersatz aus den aktiven Umsatzsteuern des Kontos: CH Normalsatz 8.1 %, sonst ein 0-%-Satz (Ausland / Reverse Charge). */
+async function taxId(swiss: boolean): Promise<number> {
+  const taxes = await bexio<Tax[]>("/3.0/taxes?scope=active&types=sales_tax");
+  const pick = swiss
+    ? taxes.find((t) => Math.abs(rate(t) - 8.1) < 0.01)
+    : (() => {
+        const zero = taxes.filter((t) => rate(t) === 0);
+        return zero.find((t) => /export|ausland|ausserhalb|dienstleistung|ue77|ue\b|bezug|reverse/i.test(label(t))) ?? zero[0];
+      })();
+  if (!pick) throw new Error(`bexio: kein passender Steuersatz (${swiss ? "8.1 %" : "0 %"}) im Konto. Vorhanden: ${taxes.map((t) => `${label(t)} ${rate(t)}%`).join("; ").slice(0, 200)}`);
+  return pick.id;
 }
 
 export type InvoiceInput = {
@@ -207,8 +218,7 @@ export type InvoiceInput = {
 
 /** Legt die Rechnung als Entwurf an. */
 export async function createInvoice(i: InvoiceInput): Promise<{ id: number; number: string; total: string }> {
-  const [user, currency, tax] = await Promise.all([me(), currencyId(i.currency), i.swiss ? swissVatId() : Promise.resolve(null)]);
-  if (i.swiss && !tax) throw new Error("bexio: Steuersatz 8.1 % im Konto nicht gefunden");
+  const [user, currency, tax] = await Promise.all([me(), currencyId(i.currency), taxId(i.swiss)]);
   const res = await bexio<{ id: number; document_nr: string; total: string }>("/2.0/kb_invoice", {
     method: "POST",
     body: {
@@ -224,7 +234,7 @@ export async function createInvoice(i: InvoiceInput): Promise<{ id: number; numb
         text: p.text,
         amount: String(p.amount),
         unit_price: String(p.unitPrice),
-        ...(tax ? { tax_id: tax } : {})
+        tax_id: tax
       }))
     }
   });
