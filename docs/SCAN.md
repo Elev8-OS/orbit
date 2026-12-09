@@ -85,6 +85,20 @@ Box am Stand gibt es in den Einstellungen die **Visitenkarten-Box**: Jede gescan
 Offline gescannte Karten werden beim Nachsenden genauso zugeordnet; bei mehreren offenen Gewinnspielen nur in die
 Messe aus den Einstellungen. Nach der Ziehung nimmt das Gewinnspiel keine Karten mehr an: Karten vorher scannen.
 
+## PDF-Import (`/scan/pdf`)
+
+Für PDFs von einer Messe mit mehreren Adressen pro Datei (gescannte Visitenkarten, Adresslisten, Ausstellerverzeichnisse).
+
+1. Messe wählen (Quelle `Messe: <Name>` und Messe-Tags wie beim Scanner) und optional weitere Tags eintragen. `pdf-import` ist immer dabei.
+2. Mehrere PDFs auf einmal wählen. Jedes PDF geht einzeln an `/api/scan/extract-pdf`; Claude liest alle Seiten und liefert einen Kontakt pro Person
+   (oder pro Firma, wenn keine Person genannt ist). Seitenzahl und Dateiname landen in den Notizen.
+3. Alle Kontakte stehen in einer Tabelle, jedes Feld ist direkt bearbeitbar, unsichere Felder sind gelb. Gleiche E-Mail in mehreren PDFs wird nur einmal vorgewählt.
+4. *An GHL senden* schickt die ausgewählten Zeilen nacheinander über `/api/scan/send` (Dublettenprüfung, Zuweisung an dich, Tags, Notiz, Historie).
+   Dubletten bleiben stehen und werden nur über *bestehende Kontakte aktualisieren* überschrieben.
+
+Grenzen: höchstens 18 MB und 100 Seiten pro PDF (Claude-Limit); bei sehr vielen Kontakten in einem PDF bricht das Auslesen mit dem Hinweis ab, die Datei zu teilen.
+Kein Gewinnspiel-Eintrag und keine Kartenfotos aus dem PDF-Import.
+
 ## Schnellzugriff auf der Messe
 
 - **Eigenes Icon:** `https://myorbit.elev8-suite.com/scan?kamera=1` im Handy-Browser öffnen, anmelden und
@@ -127,4 +141,4 @@ Danach den alten Dienst `GHL_BC_Scanner` auf Railway stoppen und das Repo archiv
 ## Code
 
 `src/lib/scan` (Zugriff, Extraktion, GHL, Verlauf, Typen, `contest.ts` + `contest-server.ts` fürs Gewinnspiel), `src/app/scan` (Seiten), `src/app/api/scan` (API),
-`src/components/scan/Scanner.tsx` (Oberfläche), `db/migrations/019_scan.sql`.
+`src/components/scan/Scanner.tsx` und `PdfImport.tsx` (Oberfläche), `db/migrations/019_scan.sql`.
