@@ -137,3 +137,9 @@
 .sc-chip-sub { font-weight: 400; opacity: 0.75; }
 .sc-ticket { display: grid; gap: 0.2rem; justify-items: center; margin: 0.5rem 0; padding: 0.85rem 1.4rem; border: 2px dashed var(--line-strong); border-radius: 0.75rem; background: var(--yellow-soft); }
 .sc-ticket-no { font-size: 1.75rem; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+
+/* PDF-Import: Tabellenzellen zum direkten Bearbeiten */
+.sc-cell { width: 100%; box-sizing: border-box; min-width: 7rem; padding: 0.35rem 0.5rem; border-radius: 0.4rem; border: 1px solid transparent; background: transparent; color: var(--ink); font: inherit; font-size: 0.875rem; }
+.sc-cell:hover:not(:disabled) { border-color: var(--line-strong); }
+.sc-cell:focus { outline: 2px solid var(--yellow); outline-offset: 1px; background: var(--bg); }
+td.sc-uncertain { background: var(--yellow-soft); }

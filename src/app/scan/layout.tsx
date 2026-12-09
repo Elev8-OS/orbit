@@ -24,6 +24,7 @@ export default async function ScanLayout({ children }: { children: React.ReactNo
             group="Scan"
             items={[
               { href: "/scan", label: "Scannen", icon: "scan" },
+              { href: "/scan/pdf", label: "PDF-Import", icon: "scan" },
               { href: "/scan/verlauf", label: "Verlauf", icon: "history" }
             ]}
           />

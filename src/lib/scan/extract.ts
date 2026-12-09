@@ -283,3 +283,106 @@ export async function extractContact(front: string, back: string | null, crmFiel
   if (fromText) return normalise(fromText, crmFields);
   throw new Error("Claude-API: keine strukturierte Antwort");
 }
+
+// ── PDF mit mehreren Kontakten ──────────────────────────────
+
+/** Maximale PDF-Grösse (Base64). Claude nimmt bis 32 MB und 100 Seiten pro Anfrage. */
+export const MAX_PDF_BYTES = 24 * 1024 * 1024;
+
+const PDF_TOOL_NAME = "contacts_extracted";
+
+function buildPdfTool(fields: CrmField[]) {
+  const item = buildTool(fields).input_schema;
+  return {
+    name: PDF_TOOL_NAME,
+    description: "Alle Kontakte (Adressen, Visitenkarten, Listeneinträge) aus dem PDF, ein Eintrag pro Person oder Firma.",
+    input_schema: {
+      type: "object",
+      properties: { contacts: { type: "array", items: item } },
+      required: ["contacts"]
+    }
+  };
+}
+
+function pdfPrompt(fields: CrmField[]): string {
+  // Die Feldregeln sind für Bilder und PDFs gleich: aus dem Bild-Prompt übernehmen, nur Einleitung und Schluss ersetzen
+  const base = prompt(false, fields);
+  const rules = base
+    .slice(base.indexOf("Decide which"))
+    .replace("Decide which, then extract what is visible. Rules:", "Rules for each contact:")
+    .replace("Answer by calling the tool contact_extracted exactly once.", "");
+  return `You extract contact data from a PDF for a CRM. The PDF comes from a trade fair. It can hold SEVERAL contacts: scanned
+business cards (several per page, possibly rotated), printed or handwritten address lists, entry forms, exhibitor lists or
+sheets with many addresses. Go through EVERY page.
+
+Return ONE entry per distinct person (or per company when no person is named). Rules for the list:
+- Do not merge different people, and do not repeat the same person: the same e-mail or the same name + company is one entry.
+- Skip page headers, footers, logos, advertising and entries that carry no name, no e-mail and no phone number.
+- A company address without a named person is one entry with company set (firstName and lastName null) – only when it has an e-mail or phone number.
+- Several people at one company are separate entries that share the company and address.
+- If a page is unreadable, skip it; do not invent entries.
+- Put the page number into notes as "PDF Seite <n>" (add to other notes).
+${rules}
+Answer by calling the tool contacts_extracted exactly once with all contacts.`;
+}
+
+/** Zerlegt eine PDF-Data-URL in Base64. Wirft bei fremden Typen oder zu grossen Dateien. */
+export function parsePdf(dataUrl: string): string {
+  const m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || "");
+  if (!m) throw new Error("PDF: Datei muss als PDF (Data-URL) kommen");
+  if (m[1].length > MAX_PDF_BYTES) throw new Error("PDF ist zu gross (max. 18 MB)");
+  return m[1];
+}
+
+/** Liest alle Kontakte aus einem PDF. Einträge ohne Name, E-Mail und Telefon fallen weg, Doppel (gleiche E-Mail) auch. */
+export async function extractContactsFromPdf(pdfDataUrl: string, crmFields: CrmField[] = []): Promise<ExtractedContact[]> {
+  if (!claudeConfigured()) throw new Error("ANTHROPIC_API_KEY fehlt");
+  const data = parsePdf(pdfDataUrl);
+  const model = process.env.SCAN_MODEL || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": process.env.ANTHROPIC_API_KEY ?? "",
+      "anthropic-version": "2023-06-01"
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 16000,
+      tools: [buildPdfTool(crmFields)],
+      tool_choice: { type: "tool", name: PDF_TOOL_NAME },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "document", source: { type: "base64", media_type: "application/pdf", data } },
+            { type: "text", text: pdfPrompt(crmFields) }
+          ]
+        }
+      ]
+    }),
+    signal: AbortSignal.timeout(240_000)
+  });
+  const json = (await res.json().catch(() => null)) as { content?: Block[]; stop_reason?: string; error?: { message?: string } } | null;
+  if (!res.ok || !json?.content) throw new Error(`Claude-API: ${json?.error?.message ?? res.status}`);
+  if (json.stop_reason === "max_tokens") throw new Error("PDF hat zu viele Kontakte für einen Durchgang – bitte in kleinere PDFs teilen");
+
+  const block = json.content.find((c) => c.type === "tool_use" && c.name === PDF_TOOL_NAME);
+  const raw = (block?.input as { contacts?: unknown } | undefined)?.contacts;
+  if (!Array.isArray(raw)) throw new Error("Claude-API: keine strukturierte Antwort");
+
+  const seen = new Set<string>();
+  const out: ExtractedContact[] = [];
+  for (const r of raw) {
+    const c = normalise(r, crmFields);
+    if (!c.firstName && !c.lastName && !c.email && !c.phone && !c.mobile) continue;
+    if (c.email) {
+      if (seen.has(c.email)) continue;
+      seen.add(c.email);
+    }
+    // Teilnahmekarten gibt es hier nicht: kein Gewinnspiel-Eintrag aus einem PDF-Import
+    out.push({ ...c, contest: null, sourceType: c.sourceType === "contest_form" ? "other" : c.sourceType });
+  }
+  return out;
+}
