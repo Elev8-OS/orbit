@@ -351,7 +351,7 @@ export async function extractContactsFromPdf(pdfDataUrl: string, crmFields: CrmF
       model,
       max_tokens: 16000,
       tools: [buildPdfTool(crmFields)],
-      tool_choice: { type: "tool", name: PDF_TOOL_NAME },
+      tool_choice: { type: "auto" }, // "tool"/"any" lehnt das Modell ab; der Prompt verlangt den Tool-Aufruf
       messages: [
         {
           role: "user",
@@ -369,7 +369,12 @@ export async function extractContactsFromPdf(pdfDataUrl: string, crmFields: CrmF
   if (json.stop_reason === "max_tokens") throw new Error("PDF hat zu viele Kontakte für einen Durchgang – bitte in kleinere PDFs teilen");
 
   const block = json.content.find((c) => c.type === "tool_use" && c.name === PDF_TOOL_NAME);
-  const raw = (block?.input as { contacts?: unknown } | undefined)?.contacts;
+  let raw = (block?.input as { contacts?: unknown } | undefined)?.contacts;
+  if (!Array.isArray(raw)) {
+    // Antwortete das Modell als Text statt per Tool, den JSON-Block daraus lesen
+    const fromText = jsonFromText(json.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n")) as { contacts?: unknown } | null;
+    raw = fromText?.contacts;
+  }
   if (!Array.isArray(raw)) throw new Error("Claude-API: keine strukturierte Antwort");
 
   const seen = new Set<string>();
