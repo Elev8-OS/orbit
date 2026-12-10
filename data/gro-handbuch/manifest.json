@@ -1,0 +1,86 @@
+[
+ {
+  "key": "P-1.0",
+  "step": 0,
+  "file": "P-1.0-s1-s8_0.jpg",
+  "caption": "Smart Lock in der Buchung: Schlosstyp, Status, Code, Codes verwalten"
+ },
+ {
+  "key": "P-1.0",
+  "step": 0,
+  "file": "P-1.0-s1-s9_0.jpg",
+  "caption": "Schlosstypen im Vergleich: Nuki, manuell, Igloohome"
+ },
+ {
+  "key": "P-1.0",
+  "step": 2,
+  "file": "P-1.0-s3-s8_1.jpg",
+  "caption": "Neuen Zugangscode generieren (Nuki online)"
+ },
+ {
+  "key": "P-3.1",
+  "step": 0,
+  "file": "P-3.1-s1-s26_0.jpg",
+  "caption": "Buchungen filtern: Heute einchecken, Bevorstehend"
+ },
+ {
+  "key": "P-5.1",
+  "step": 0,
+  "file": "P-5.1-s1-s34_0.jpg",
+  "caption": "Zahlungsanfrage erstellen: Schritte 1 bis 4"
+ },
+ {
+  "key": "P-5.1",
+  "step": 4,
+  "file": "P-5.1-s5-s35_0.jpg",
+  "caption": "Betrag, Gebührenmodus und Erstellen & Teilen"
+ },
+ {
+  "key": "P-5.2",
+  "step": 0,
+  "file": "P-5.2-s1-s36_0.jpg",
+  "caption": "Zahlungsanforderungen: Unbezahlt und Menü mit den drei Punkten"
+ },
+ {
+  "key": "P-8.1",
+  "step": 2,
+  "file": "P-8.1-s3-s48_0.jpg",
+  "caption": "Ändern oben rechts in der Buchung"
+ },
+ {
+  "key": "P-8.1",
+  "step": 3,
+  "file": "P-8.1-s4-s49_0.jpg",
+  "caption": "Reservierung verlängern im Menü"
+ },
+ {
+  "key": "P-8.1",
+  "step": 4,
+  "file": "P-8.1-s5-s50_0.jpg",
+  "caption": "Neues Check-out, Zimmer & Preis, Aufenthalt verlängern"
+ },
+ {
+  "key": "P-8.2",
+  "step": 1,
+  "file": "P-8.2-s2-s54_0.jpg",
+  "caption": "Cockpit: Tage von Anreise bis Abreise aufziehen"
+ },
+ {
+  "key": "P-8.2",
+  "step": 3,
+  "file": "P-8.2-s4-s55_0.jpg",
+  "caption": "Von und Bis prüfen, Neue Reservierung wählen"
+ },
+ {
+  "key": "P-8.2",
+  "step": 5,
+  "file": "P-8.2-s6-s56_0.jpg",
+  "caption": "Basis, Status und Kontaktdaten, Zimmer & Preis"
+ },
+ {
+  "key": "P-8.2",
+  "step": 6,
+  "file": "P-8.2-s7-s57_0.jpg",
+  "caption": "Zimmer hinzufügen: Default Rates, Gäste, Preis"
+ }
+]

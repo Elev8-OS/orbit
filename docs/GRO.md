@@ -34,3 +34,12 @@ Elev8 ist Request/Response. „Live“ heisst: Abruf bei jedem Seitenaufruf mit 
 
 ## Bewusst nicht enthalten
 Keine Passwörter und keine Türcodes im Start-Inhalt. Sie gehören in die geschützten Objektfelder oder den Passwortmanager.
+
+## Bilder und Dateien je Prozessschritt
+
+Admins sehen unter jedem Schritt auf der Prozesskarte den Knopf „Bild oder Datei hochladen“. Erlaubt sind Bilder (PNG, JPG, WebP, GIF), PDF, Word, Excel, PowerPoint, Text und CSV, bis 8 MB je Datei. Alle GRO-Rollen sehen die Bilder und können Dateien abrufen, löschen dürfen nur Admins. Hochladen und Löschen stehen im Audit-Log (`gro.file.add`, `gro.file.delete`).
+
+- Ablage: Tabelle `gro_step_files` (Migration 042), der Schritt wird über seine Nummer (0-basiert) zugeordnet. Wird die Reihenfolge der Schritte geändert, müssen die Bilder entsprechend neu zugeordnet werden.
+- Abruf nur über `/api/gro/dateien/:id`, immer auf den eigenen Mandanten beschränkt. SVG und HTML sind nicht erlaubt.
+- Handbuch-Bilder: `data/gro-handbuch/` (14 Screenshots aus dem Prozesshandbuch, Zuordnung in `manifest.json`). „Bibliothek laden“ (Orbit-Admin) legt sie in der Vorlagen-Bibliothek ab, „Vorlage übernehmen“ ergänzt sie beim Mandanten. Eigene Uploads bleiben unberührt.
+- Wichtig: In Bilder gehören keine Codes, Passwörter oder Portal-Logins. Diese bleiben in den geschützten Objektfeldern.

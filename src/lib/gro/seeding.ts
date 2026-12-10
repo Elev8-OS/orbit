@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { importHandbookImages } from "./files";
 import { SEED_CONSTANTS, SEED_ESCALATIONS, SEED_OPEN_ITEMS, SEED_PROCESSES, SEED_SHORTCUTS, SEED_TEMPLATES } from "./seed";
 
 export const OWNER_DEFAULT = "";
@@ -48,6 +49,7 @@ export async function loadTemplateLibrary(): Promise<void> {
                ON CONFLICT (tenant_id, key) DO UPDATE SET title = EXCLUDED.title, question = EXCLUDED.question, proposal = EXCLUDED.proposal, sort = EXCLUDED.sort`;
     }
   });
+  await importHandbookImages(id);
 }
 
 /** Kopiert alles, was beim Mandanten noch fehlt, aus der Vorlagen-Bibliothek. Bestehende Einträge bleiben unverändert. */
@@ -65,6 +67,12 @@ export async function adoptTemplate(targetId: string): Promise<{ added: number }
     count(await tx`INSERT INTO gro_escalations (tenant_id, topic, target, sort) SELECT ${targetId}, topic, target, sort FROM gro_escalations WHERE tenant_id = ${src} ON CONFLICT DO NOTHING`);
     count(await tx`INSERT INTO gro_templates (tenant_id, key, title, lang, when_text, body, sort) SELECT ${targetId}, key, title, lang, when_text, body, sort FROM gro_templates WHERE tenant_id = ${src} ON CONFLICT DO NOTHING`);
     count(await tx`INSERT INTO gro_open_items (tenant_id, key, title, question, proposal, sort) SELECT ${targetId}, key, title, question, proposal, sort FROM gro_open_items WHERE tenant_id = ${src} ON CONFLICT DO NOTHING`);
+    // Handbuch-Bilder: nur dort ergänzen, wo der Mandant das Bild noch nicht hat (eigene Uploads bleiben unberührt)
+    count(await tx`INSERT INTO gro_step_files (tenant_id, process_key, step, name, caption, mime, size, data, source, uploaded_by)
+                   SELECT ${targetId}, f.process_key, f.step, f.name, f.caption, f.mime, f.size, f.data, f.source, f.uploaded_by FROM gro_step_files f
+                   WHERE f.tenant_id = ${src} AND f.source = 'handbuch'
+                     AND EXISTS (SELECT 1 FROM gro_processes p WHERE p.tenant_id = ${targetId} AND p.key = f.process_key)
+                     AND NOT EXISTS (SELECT 1 FROM gro_step_files x WHERE x.tenant_id = ${targetId} AND x.process_key = f.process_key AND x.step = f.step AND x.name = f.name)`);
   });
   return { added };
 }
