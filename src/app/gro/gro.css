@@ -120,3 +120,17 @@ a.gr-pill:hover { border-color: var(--ink); color: var(--ink); }
 .gr-ask-form { display: flex; gap: 8px; align-items: flex-end; }
 .gr-ask-form textarea { flex: 1; resize: vertical; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; }
 .gr-ask-note { font-size: 12px; margin: 0; }
+
+/* Dateien und Bilder je Prozessschritt */
+.gr-steps li { min-width: 0; }
+.gr-files { margin-top: 0.6rem; display: grid; gap: 0.5rem; }
+.gr-files-imgs { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.gr-files-imgs figure { margin: 0; max-width: min(100%, 460px); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.gr-files-imgs img { display: block; width: 100%; height: auto; }
+.gr-files-imgs figcaption { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; padding: 0.35rem 0.6rem; font-size: 0.8125rem; color: var(--muted); }
+.gr-files-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.875rem; }
+.gr-files-list li { display: flex; gap: 0.4rem; align-items: center; }
+.gr-files-del { border: 0; background: none; color: var(--danger); cursor: pointer; padding: 0.1rem; display: inline-flex; }
+.gr-files-add { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.gr-files-err { color: var(--danger); font-size: 0.8125rem; }
+.gr-btn-small { padding: 0.3rem 0.7rem; font-size: 0.8125rem; }

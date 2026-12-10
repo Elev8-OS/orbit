@@ -6,6 +6,8 @@ import { getProcess, listConstants, processVersions } from "@/lib/gro/store";
 import { saveProcessAction } from "../../actions";
 import { StatefulForm } from "@/components/gro/GroForms";
 import { ZusatzRechner } from "@/components/gro/Tools";
+import { StepFiles } from "@/components/gro/StepFiles";
+import { listStepFiles } from "@/lib/gro/files";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,8 @@ export default async function ProzessKarte({ params, searchParams }: { params: P
   const constants = await listConstants(ctx.tenant.id);
   const r = (s: string) => resolve(s, constants);
   const canEdit = atLeast(ctx.role, "editor");
+  const isAdmin = atLeast(ctx.role, "admin");
+  const files = await listStepFiles(ctx.tenant.id, p.key);
   const versions = canEdit ? await processVersions(p.id) : [];
 
   if (edit && canEdit) {
@@ -84,7 +88,14 @@ export default async function ProzessKarte({ params, searchParams }: { params: P
 
       <section className="gr-card">
         <h2>Schritte</h2>
-        <ol className="gr-steps">{p.steps.map((s, i) => <li key={i}>{r(s)}</li>)}</ol>
+        <ol className="gr-steps">
+          {p.steps.map((s, i) => (
+            <li key={i}>
+              {r(s)}
+              <StepFiles processKey={p.key} step={i} admin={isAdmin} files={files.filter((f) => f.step === i)} />
+            </li>
+          ))}
+        </ol>
       </section>
 
       {p.rules.length > 0 && (
