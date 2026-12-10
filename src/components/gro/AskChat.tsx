@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 
-type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean };
+import { ProcessText } from "./ProcessText";
+
+type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; processes?: { key: string; title: string }[]; error?: boolean };
 
 const EXAMPLES = ["Wer reist heute an und ist noch nicht verifiziert?", "Welche Gäste checken morgen in Villa … ein?", "Was ist der Ablauf bei einer Zusatzperson?", "Wie sind die Check-in-Zeiten und Hausregeln bei …?"];
 
@@ -36,12 +38,12 @@ export function AskChat({ tenant }: { tenant: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: next.filter((m) => !m.error).slice(-20).map(({ role, content }) => ({ role, content })) })
       });
-      const j = (await res.json().catch(() => ({}))) as { answer?: string; tools?: { name: string; ok: boolean }[]; error?: string; message?: string };
+      const j = (await res.json().catch(() => ({}))) as { answer?: string; tools?: { name: string; ok: boolean }[]; processes?: { key: string; title: string }[]; error?: string; message?: string };
       if (!res.ok || !j.answer) {
         const msg = res.status === 429 ? "Zu viele Fragen in kurzer Zeit. Bitte etwas warten." : j.message || "Die Anfrage ist fehlgeschlagen.";
         setMsgs([...next, { role: "assistant", content: msg, error: true }]);
       } else {
-        setMsgs([...next, { role: "assistant", content: j.answer, tools: [...new Set((j.tools ?? []).filter((t) => t.ok).map((t) => t.name))] }]);
+        setMsgs([...next, { role: "assistant", content: j.answer, tools: [...new Set((j.tools ?? []).filter((t) => t.ok).map((t) => t.name))], processes: j.processes ?? [] }]);
       }
     } catch {
       setMsgs([...next, { role: "assistant", content: "Keine Verbindung. Bitte erneut versuchen.", error: true }]);
@@ -67,7 +69,10 @@ export function AskChat({ tenant }: { tenant: string }) {
         )}
         {msgs.map((m, i) => (
           <div key={i} className={`gr-ask-msg gr-ask-${m.role}${m.error ? " gr-ask-error" : ""}`}>
-            <div className="gr-ask-text">{m.content}</div>
+            <div className="gr-ask-text">{m.processes?.length ? <ProcessText text={m.content} keys={new Set(m.processes.map((x) => x.key))} /> : m.content}</div>
+            {!!m.processes?.length && (
+              <div className="gr-ask-src">Prozess: {m.processes.map((x, k) => (<span key={x.key}>{k > 0 && ", "}<a className="gr-ref" href={`/gro/prozesse/${x.key}`}>{x.key} {x.title}</a></span>))}</div>
+            )}
             {!!m.tools?.length && <div className="gr-muted gr-ask-src">Quelle: Elev8 ({m.tools.join(", ")})</div>}
           </div>
         ))}
