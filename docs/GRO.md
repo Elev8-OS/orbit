@@ -7,6 +7,7 @@ Arbeitswerkzeug für Guest Relations Operations. Mandantenfähig, live mit Elev8
 - **Prozesse**: Karten mit Schritten, Regeln, Eskalation und offenen Punkten. Versioniert, Status Entwurf oder Freigegeben. Werte stehen als `{{k:schluessel}}` und kommen aus **Regeln**. P-4.1 enthält den Rechner für die Zusatzperson.
 - **Objekte**: Listings live aus Elev8, dazu eigene Felder (Citytax-Portal, Hinweise, verschlüsselte Zugangscodes). Codes sehen nur Personen mit Sichtrecht, jeder Abruf wird im Audit-Log festgehalten.
 - **Vorlagen**: Gästenachrichten mit Platzhaltern zum Kopieren.
+- **Fragen** (`/gro/fragen`): Chat für GRO. Claude beantwortet Fragen zu Gästen, Buchungen und Objekten live über lesende Elev8-Tools und kennt die freigegebenen Prozesse, Regeln und Objekthinweise des Mandanten. Details unten.
 - **Regeln**, **Entscheide** (Tracker der offenen Punkte E1 bis E14), **Verwaltung**.
 
 ## Mandanten
@@ -23,6 +24,13 @@ Elev8 ist Request/Response. „Live“ heisst: Abruf bei jedem Seitenaufruf mit 
 2. Entra-Rollen anlegen und zuweisen.
 3. In Railway `ELEV8_MCP_URL` und `ELEV8_MCP_TOKEN` setzen (Mandant elevate). Weitere Mandanten: Schlüssel unter /gro/admin.
 4. Als Orbit-Admin unter /gro/admin „Bibliothek aktualisieren“, danach im Mandanten „Vorlage übernehmen“.
+
+## Fragen (Chat)
+- Code: `src/lib/gro/ask/tools.ts` (Tool-Whitelist, Mandantenfilter), `src/lib/gro/ask/chat.ts` (Claude-Schleife, Wissen, Systemprompt), `src/app/api/gro/fragen/route.ts` (API), `src/components/gro/AskChat.tsx` (Oberfläche).
+- Nur lesende Tools. Der Elev8-Zugang gilt für den ganzen Mandanten, deshalb filtert `scope()` jedes Ergebnis nach dem Tag-Filter des Mandanten. Zeilen ohne erkennbares Listing fallen mit Tag-Filter weg. Einzel-Listing-Tools (Fragebogen, Dokumente) lösen den Namen auf ein erlaubtes Listing auf.
+- Zugangscodes werden nie geladen. Prozesse mit Status „Entwurf“ gehen nicht an Claude.
+- Zugriff wie das übrige Modul (`groContext()`, mindestens Rolle viewer). Limit 40 Fragen pro Person und Stunde. Jede Frage steht im Audit-Log (`gro.ask`, Frage auf 300 Zeichen gekürzt, plus Liste der genutzten Tools).
+- Benötigt `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL`.
 
 ## Bewusst nicht enthalten
 Keine Passwörter und keine Türcodes im Start-Inhalt. Sie gehören in die geschützten Objektfelder oder den Passwortmanager.
