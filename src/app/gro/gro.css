@@ -106,3 +106,17 @@ a.gr-pill:hover { border-color: var(--ink); color: var(--ink); }
   .gr-table-wrap { margin: 0 -1rem -1rem; }
   .gr-dl { grid-template-columns: 1fr; }
 }
+
+/* Fragen (Chat) */
+.gr-ask { display: flex; flex-direction: column; gap: 12px; }
+.gr-ask-log { display: flex; flex-direction: column; gap: 10px; min-height: 240px; max-height: 60vh; overflow-y: auto; }
+.gr-ask-examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.gr-ask-msg { max-width: 85%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); }
+.gr-ask-user { align-self: flex-end; }
+.gr-ask-assistant { align-self: flex-start; }
+.gr-ask-error { border-color: var(--danger); }
+.gr-ask-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gr-ask-src { margin-top: 6px; font-size: 12px; }
+.gr-ask-form { display: flex; gap: 8px; align-items: flex-end; }
+.gr-ask-form textarea { flex: 1; resize: vertical; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; }
+.gr-ask-note { font-size: 12px; margin: 0; }

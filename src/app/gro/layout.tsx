@@ -18,6 +18,7 @@ export default async function GroLayout({ children }: { children: React.ReactNod
 
   const items = [
     { href: "/gro", label: "Heute", icon: "today" },
+    { href: "/gro/fragen", label: "Fragen", icon: "ask" },
     { href: "/gro/prozesse", label: "Prozesse", icon: "processes" },
     { href: "/gro/objekte", label: "Objekte", icon: "objects" },
     { href: "/gro/vorlagen", label: "Vorlagen", icon: "templates" },
