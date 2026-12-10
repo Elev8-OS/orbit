@@ -15,8 +15,13 @@ export function AskChat({ tenant }: { tenant: string }) {
   const end = useRef<HTMLDivElement>(null);
 
   // Mandantenwechsel beginnt ein neues Gespräch
-  useEffect(() => setMsgs([]), [tenant]);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs, busy]);
+  useEffect(() => {
+    setMsgs([]);
+  }, [tenant]);
+  // Geschweifte Klammern sind Pflicht: React behandelt einen Rückgabewert als Aufräumfunktion und stürzt sonst ab
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs, busy]);
 
   async function send(q: string) {
     const question = q.trim();
