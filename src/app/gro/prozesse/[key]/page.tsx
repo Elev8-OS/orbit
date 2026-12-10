@@ -2,10 +2,11 @@ import { notFound } from "next/navigation";
 import { atLeast, groContext } from "@/lib/gro/access";
 import { GROUPS } from "@/lib/gro/types";
 import { num, resolve } from "@/lib/gro/render";
-import { getProcess, listConstants, processVersions } from "@/lib/gro/store";
+import { getProcess, listConstants, listProcesses, processVersions } from "@/lib/gro/store";
 import { saveProcessAction } from "../../actions";
 import { StatefulForm } from "@/components/gro/GroForms";
 import { ZusatzRechner } from "@/components/gro/Tools";
+import { ProcessText } from "@/components/gro/ProcessText";
 import { StepFiles } from "@/components/gro/StepFiles";
 import { listStepFiles } from "@/lib/gro/files";
 
@@ -19,7 +20,8 @@ export default async function ProzessKarte({ params, searchParams }: { params: P
   const p = await getProcess(ctx.tenant.id, decodeURIComponent(key));
   if (!p) notFound();
   const constants = await listConstants(ctx.tenant.id);
-  const r = (s: string) => resolve(s, constants);
+  const keys = new Set((await listProcesses(ctx.tenant.id)).map((x) => x.key));
+  const r = (s: string) => <ProcessText text={resolve(s, constants)} keys={keys} self={p.key} />;
   const canEdit = atLeast(ctx.role, "editor");
   const isAdmin = atLeast(ctx.role, "admin");
   const files = await listStepFiles(ctx.tenant.id, p.key);

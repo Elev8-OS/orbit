@@ -135,3 +135,4 @@ a.gr-pill:hover { border-color: var(--ink); color: var(--ink); }
 .gr-files-err { color: var(--danger); font-size: 0.8125rem; }
 .gr-btn-small { padding: 0.3rem 0.7rem; font-size: 0.8125rem; }
 .gr-files-hint { font-size: 0.75rem; }
+.gr-ref { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
