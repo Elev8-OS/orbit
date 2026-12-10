@@ -5,6 +5,8 @@ import { Paperclip, Trash2 } from "lucide-react";
 
 export type StepFileView = { id: string; name: string; caption: string; image: boolean };
 
+const HINT = "Erlaubt: Bilder (PNG, JPG, WebP, GIF), PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), Text (.txt) und CSV. Maximal 8 MB pro Datei, bis zu 10 Dateien auf einmal. Keine Codes oder Passwörter hochladen.";
+
 export function StepFiles({ processKey, step, files, admin }: { processKey: string; step: number; files: StepFileView[]; admin: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -77,9 +79,10 @@ export function StepFiles({ processKey, step, files, admin }: { processKey: stri
       {admin && (
         <div className="gr-files-add">
           <input ref={input} type="file" multiple hidden accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.csv,.docx,.xlsx,.pptx" onChange={(e) => upload(e.target.files)} />
-          <button type="button" className="gr-btn gr-btn-secondary gr-btn-small" disabled={busy} onClick={() => input.current?.click()}>
+          <button type="button" className="gr-btn gr-btn-secondary gr-btn-small" disabled={busy} title={HINT} aria-label={`Bild oder Datei hochladen. ${HINT}`} onClick={() => input.current?.click()}>
             {busy ? "Lädt hoch…" : "Bild oder Datei hochladen"}
           </button>
+          <span className="gr-muted gr-files-hint">Bilder, PDF, Word, Excel, PowerPoint, Text, CSV · max. 8 MB</span>
           {err && <span className="gr-files-err">{err}</span>}
         </div>
       )}
